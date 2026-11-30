@@ -43,8 +43,8 @@ With Git and Git LFS installed, retrieve the archive with explicit download prog
 
 ```bash
 git lfs install
-GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/alexChurkin/NPUSim_PerfDemo_20260511.git
-cd NPUSim_PerfDemo_20260511
+GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/alexChurkin/NPUSim_PerfDemo_20261105.git
+cd NPUSim_PerfDemo_20261105
 git -c lfs.forceprogress=true lfs pull
 ```
 

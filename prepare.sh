@@ -13,7 +13,7 @@ if [[ ! -d "$package" ]]; then
             revision=$(git rev-parse HEAD)
         fi
         curl -fL --retry 3 --progress-bar \
-            "https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20260511/$revision/$archive" \
+            "https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20261105/$revision/$archive" \
             -o "$archive.tmp"
         expected=$(awk '{print $1}' "$archive.sha256")
         printf '%s  %s\n' "$expected" "$archive.tmp" | sha256sum -c -
