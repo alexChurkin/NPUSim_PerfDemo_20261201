@@ -1,5 +1,10 @@
 # NPUSim profiling demo
 
+[Download the archive with all seven `.npu-rep` reports](https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20261105/main/NPUSim_Prof_Live_Demo.tar.gz) · [SHA-256 checksum](https://raw.githubusercontent.com/alexChurkin/NPUSim_PerfDemo_20261105/main/NPUSim_Prof_Live_Demo.tar.gz.sha256)
+
+Extract the archive and open `RESULTS.html` inside `NPUSim_Prof_Live_Demo/`.
+The page links to the local reports and timeline files.
+
 From a checkout, run the demo directly (Git LFS is optional):
 
 ```bash
@@ -16,7 +21,7 @@ by version and build timestamp, or honors an explicit `CANN_SETENV`.
 The seven saved variants were built with Bisheng `-g -O3` on CANN **9.3.0**,
 build **20261125000323343**, and recorded with NPUSim **`7cac6a5`** on Linux x86_64.
 Changing CANN preserves the old build directory and configures a fresh one.
-[RESULTS.html](NPUSim_Prof_Live_Demo/RESULTS.html) reports simulator wall time
+`RESULTS.html` in the extracted package reports simulator wall time
 and simulated kernel clocks for each variant.
 
 From a repository checkout, prepare the package without building or running it:
@@ -29,9 +34,11 @@ This also updates launch wrappers in a previously extracted package. Run it
 after pulling repository updates. Existing saved reports remain available.
 
 **Presentation walkthrough:** [English](DEMO_STORY.md) · [Русский](DEMO_STORY_RU.md).
-Both versions cover the same four reports, 0 → 1 → 2 → 5, with narration and
-timeline counts from the November 30 recordings. Existing viewer screenshots
-are explicitly historical and show the previous 32-core suite.
+Both versions describe every transition from 0 through 6, including the slower
+2 → 3 and 5 → 6 steps. They use Timeline, Kernel Summary, AI-core occupancy and
+VF PMU to trace each code change and its measured effect. For a short demo,
+use 0 → 1 → 2 → 5. The measurements come from the November 30 recordings.
+The viewer screenshots show the earlier suite.
 
 ## Download and extract
 
@@ -56,7 +63,8 @@ unpacked. `bash prepare.sh` downloads the payload directly from GitHub even
 without Git LFS. Downloads require network access.
 Git LFS is still needed when committing or pushing changes to the archive.
 
-From the directory containing the archive and checksum:
+Save the archive and its checksum in the same directory. From that directory,
+verify and extract the package:
 
 ```bash
 sha256sum -c NPUSim_Prof_Live_Demo.tar.gz.sha256
@@ -68,8 +76,10 @@ If you are already reading this inside the extracted package, start below.
 
 ## View the saved reports
 
-Open **[RESULTS.html](NPUSim_Prof_Live_Demo/RESULTS.html)** in a browser for the offline comparison,
-artifact links, numerical checks, and detector findings. No simulation is needed.
+Open `RESULTS.html` in the extracted package for the offline comparison,
+artifact links, numerical checks and detector findings. The repository on
+GitHub stores the reports inside the LFS archive. The links to individual
+reports are in the extracted copy of `RESULTS.html` and the demo walkthroughs.
 
 You can open `.npu-rep` reports directly in the browser with the
 [web profiling report viewer](https://profiling-report.vercel.app/): open the site and select/import a saved
@@ -93,7 +103,7 @@ appear in the bottom **Performance analysis** panel. For memory coverage, open
 **UB** block or its tab on the right. The saved RMSNorm profiles contain UB heatmap data. The report archives also
 include Source/Assembly mappings from the debug build.
 
-The walkthroughs link the exact four reports to use. For a standalone timeline,
+Use the four reports in the main walkthrough for the live demo. For a standalone timeline,
 load a `core_0/trace_core0.json` in Chromium at `chrome://tracing`; that viewer does
 not provide the Performance analysis panel.
 For a trace stored as `trace_core0.json.gz`, decompress a copy first with
@@ -136,7 +146,7 @@ CANN_SETENV=/usr/local/Ascend/20261125000323343/cann-9.3.0/set_env.sh bash start
 
 This command works from either the repository root or the prepared package.
 The November 30 recordings use helper **0.8.0** and SQLite data contract **7**.
-[recording-manifest.json](NPUSim_Prof_Live_Demo/recording-manifest.json) contains
+`recording-manifest.json` in the extracted package contains
 the run paths, report hashes, collection settings and resource limits.
 
 ## Build and run
@@ -229,7 +239,7 @@ extracted directory to capture paths on a different host.
 | Path | Contents |
 | --- | --- |
 | [DEMO_STORY.md](DEMO_STORY.md) / [DEMO_STORY_RU.md](DEMO_STORY_RU.md) | English / Russian narration and screenshot positions |
-| [RESULTS.html](NPUSim_Prof_Live_Demo/RESULTS.html) | Comparison, report links, validation and diagnostic findings |
+| `RESULTS.html` | Comparison, local report links, validation and diagnostic findings |
 | `latest-measurements.json` / `measurements.json` | Machine-readable measurements and hints |
 | `results/` | Raw SQLite recordings and generated reports |
 | `logs/` | Build and per-variant command/output logs |
@@ -240,7 +250,5 @@ extracted directory to capture paths on a different host.
 A successful numerical check does not mean synchronization detectors found no
 issues. Their findings and collector limitations remain visible in `RESULTS.html`.
 
-Git stores one LFS archive, documentation, and the preparation/compatibility
-scripts. The extracted directory is
-ignored to avoid duplicating the runtime and profiles in Git. Documentation
-links to extracted artifacts resolve after unpacking the archive.
+Git stores one LFS archive, documentation and the preparation and compatibility
+scripts. Use the extracted copy of the documentation for local artifact links.

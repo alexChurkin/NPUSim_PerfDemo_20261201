@@ -1,8 +1,9 @@
 # From repeated traffic to batched computation — new CANN recordings
 
-[Русская версия](DEMO_STORY_RU.md) · [Setup](README.md) · [Offline results](NPUSim_Prof_Live_Demo/RESULTS.html)
+[Русская версия](DEMO_STORY_RU.md) · [Setup](README.md) · [Download the report archive](https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20261105/main/NPUSim_Prof_Live_Demo.tar.gz)
 
-**Four stops, 7–9 minutes: 0 → 1 → 2 → 5.** These reports were recorded on
+**Full walkthrough: 0 → 1 → 2 → 3 → 4 → 5 → 6.** The short demo follows
+0 → 1 → 2 → 5. These reports were recorded on
 November 30, 2026 with CANN **9.3.0 / V100R001C13B076**, build **20261125000323343**,
 and NPUSim **`7cac6a5`**. Each kernel was compiled with **`-g -O3`**.
 The shape is **128 × 256**, the target is Ascend950/dav-3510, and all seven
@@ -14,26 +15,26 @@ launch all **32 AIV lanes** and record with `--core-id all`. The database has
 files and `ai_core_active=32`. The VF totals below span all active AIV lanes;
 the timeline event table further down is explicitly for core 0 / AIV0.
 
-| Variant | Nov 5 clocks | Nov 30 clocks | Active AIV | VF total | VF / AIV | .npu-rep |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| 0_naive | 112,319 | 112,338 | 1 | 384 | 384 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_0_naive/npusim_20261130161245_rms_norm_quant_0_naive/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 1_preload_gamma | 111,462 | 111,486 | 1 | 385 | 385 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_1_preload_gamma/npusim_20261130162854_rms_norm_quant_1_preload_gamma/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 2_multi_core | 8,789 | 8,750 | 32 | 416 | 13 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_2_multi_core/npusim_20261130150506_rms_norm_quant_2_multi_core/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 3_vf | 8,780 | 9,016 | 32 | 160 | 5 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_3_vf/npusim_20261130150931_rms_norm_quant_3_vf/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 4_double_buffer | 7,746 | 7,830 | 32 | 160 | 5 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_4_double_buffer/npusim_20261130160118_rms_norm_quant_4_double_buffer/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 5_ub_utilization | 7,720 | 7,654 | 32 | 64 | 2 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_5_ub_utilization/npusim_20261130160452_rms_norm_quant_5_ub_utilization/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 6_binary_sum | 7,759 | 7,698 | 32 | 96 | 3 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_6_binary_sum/npusim_20261130160836_rms_norm_quant_6_binary_sum/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| Variant | Nov 5 clocks | Nov 30 clocks | Active AIV | VF total | VF / AIV |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0_naive | 112,319 | 112,338 | 1 | 384 | 384 |
+| 1_preload_gamma | 111,462 | 111,486 | 1 | 385 | 385 |
+| 2_multi_core | 8,789 | 8,750 | 32 | 416 | 13 |
+| 3_vf | 8,780 | 9,016 | 32 | 160 | 5 |
+| 4_double_buffer | 7,746 | 7,830 | 32 | 160 | 5 |
+| 5_ub_utilization | 7,720 | 7,654 | 32 | 64 | 2 |
+| 6_binary_sum | 7,759 | 7,698 | 32 | 96 | 3 |
 
 The November 5 suite used the same shape and AIV scope on CANN build
 `20261104000324968`. Kernel clocks measure simulated device execution.
 Host recording and analysis are measured separately. Paths, hashes and settings are in
-[recording-manifest.json](NPUSim_Prof_Live_Demo/recording-manifest.json).
+`recording-manifest.json` inside the extracted package.
 
 ## Open the viewer before the presentation
 
-Open the [web viewer](https://profiling-report.vercel.app/), select **en**, then
-use **Open file…** to import the chosen `.npu-rep` above. The VS Code profiling
-extension is another option; installation is described in README.
+Extract the archive and open `RESULTS.html` for links to all seven local `.npu-rep`
+files. In the [web viewer](https://profiling-report.vercel.app/), select **en**
+and import a file with **Open file…**. README also describes the VS Code extension.
 
 The main view is **Timeline**. Use the **AIV0** groups from core 0, collapse the
 SCALAR slot rows, and expand MTE2, MTE3, PUSHQ, RVECLD and RVECST for comparison.
@@ -53,28 +54,33 @@ The viewer's other memory tabs do not imply those datasets were collected.
 
 ## 0 → 1: remove repeated gamma traffic
 
-“Each input row changes, while gamma is shared. In the baseline `Process()`
-loads both again inside the row loop. We move the gamma load and conversion
-outside that loop. The recurring pair of MTE2 copies becomes one initial gamma
-copy followed by row loads. Inspect the initial section and several steady-state
-rows on the same core.”
+**Start with Unit utilization, then open Timeline and instruction details.**
+AIV0 MTE2 is the most active pipeline in the baseline at **58.7%**.
+On core 0 / AIV0, the two
+recurring MTE2 copies have distinct PCs and the same inlined `DataCopyPad`
+implementation line. Use the order in `Process()` to identify
+`CopyInGamma()` followed by `CopyInX()`. Gamma is shared across rows,
+so move its load and conversion before the loop and look for a single
+gamma copy in the version 1 trace.
 
 The recorded AIV0 input transfers change from
 **256 to 129**.
+The sum of `ProcessedBytes` on MTE2 drops from **131,072 to
+66,048 bytes**, while MTE3 stays at **32,768 bytes**.
 Kernel clocks change from **112,338 to 111,486**
-(0.8% reduction).
-Use the table below to compare stores and setup events as well; gamma preload
-does not necessarily reduce the total number of VF calls.
+(0.8% reduction). The byte count measures
+the saved traffic. Kernel Summary measures the speedup.
 
-Sources: [0_naive.asc](NPUSim_Prof_Live_Demo/cann-samples/Samples/2_Performance/rms_norm_quant_story/src/0_naive.asc) and
-[1_preload_gamma.asc](NPUSim_Prof_Live_Demo/cann-samples/Samples/2_Performance/rms_norm_quant_story/src/1_preload_gamma.asc).
+Sources `0_naive.asc` and `1_preload_gamma.asc`.
 
 ## 1 → 2: distribute rows across all vector cores
 
-“Rows are independent, so version 2 distributes them across all 32 AIV lanes.
-The full-core report confirms the launch with `ai_core_active=32` and 16 physical
-core IDs, each containing AIV0 and AIV1. Inspect any lane to see its shorter
-row sequence.”
+**Start with Kernel Summary, AI-core occupancy, and the Small Grid hint.**
+Version 1 records one working AIV for 128 independent rows. The actionable
+change is to split the rows across blocks. Version 2 gives each AIV four
+contiguous rows using `GetBlockIdx()` and preloads gamma once per AIV. Check
+`ai_core_active=32` in Kernel Summary and the occupancy of AIV0 and AIV1 on
+each of the 16 physical IDs.
 
 Recorded output transfers change from
 **128 to 4**,
@@ -82,30 +88,83 @@ and VF executions per AIV from **385 to 13**. Kernel clocks change
 from **111,486 to 8,750** (12.74×).
 Use the per-core trace for event counts and the summary for whole-kernel totals.
 
-Source: [2_multi_core.asc](NPUSim_Prof_Live_Demo/cann-samples/Samples/2_Performance/rms_norm_quant_story/src/2_multi_core.asc).
+Source `2_multi_core.asc`.
 
-## 2 → 5: combine vector work and batch rows in UB
+## 2 → 3: group row-level operations into MicroAPI routines
 
-“Version 2 has many separate row-level VF calls and DMA transfers. Version 5
-keeps more computation together and batches the rows in UB. On the same recorded
-context, VF executions per AIV fall from **13 to 2**. Expand PUSHQ, then compare
-the recurring MTE2/MTE3 transfers and the vector load/store groups.”
+Version 2 calls separate AscendC vector operators for casts, squaring,
+reduction, normalization and quantization. Version 3 groups those operations
+in two explicit SIMD routines per row. `ComputeRmsVf` reduces in registers and
+writes one RMS value to UB. `ComputeNormQuantVf` broadcasts it and performs
+normalization with gamma, scaling and int8 quantization. Row partitioning,
+single buffering and the row-by-row DMA schedule carry over.
 
-Input-copy events change from **5
-to 2**; output copies change from
-**4 to 1**.
-Kernel clocks fall from **8,750 to 7,654**
-(12.5% reduction).
-This comparison combines MicroAPI computation, buffering and batching; it does
-not isolate the contribution of one change. Inspect 3 → 4 to study buffering.
-Fewer DMA commands do not imply a smaller input/output payload.
+Compare PUSHQ and per-VF IPC. VF dispatches per AIV drop from **13 to
+5**. The compiled version shows one gamma conversion and one VF
+dispatch for each of the four rows. Kernel Summary shows a slowdown from **8,750 to
+9,016 clocks** (**3.0% more**).
+Source `3_vf.asc`.
 
-With double buffering (3 → 4), the reported AIV0 MTE2–vector overlap rises
-from **1.71% to 22.23%** and kernel clocks drop
-from **9,016 to 7,830**. Variant 5 records
-**1.99%** overlap and executes **2** VF calls per AIV.
+## 3 → 4: give input and output queues two buffers each
 
-Source: [5_ub_utilization.asc](NPUSim_Prof_Live_Demo/cann-samples/Samples/2_Performance/rms_norm_quant_story/src/5_ub_utilization.asc).
+Increase `BUF_NUM` from 1 to 2 for the X and Y queues. While the VFs process
+one row, the next input can be loaded into a spare X buffer and the previous
+output can be written from the other Y buffer. The VF bodies and the number
+and size of DMA transfers carry over.
+
+Use Pipe Dependency to inspect waits for UB buffer release and compare the MTE2
+and vector tracks. The low-overlap hint clears as reported AIV0 MTE2–vector
+overlap rises from **1.71% to 22.23%**.
+Kernel clocks drop from **9,016 to 7,830**.
+Source `4_double_buffer.asc`.
+
+## 4 → 5: batch whole rows in UB
+
+Version 4 applies double buffering to individual rows. Version 5 sizes the
+input, output and RMS buffers for a tile of rows. It computes the tile limit
+from the UB budget, handles a partial last tile and moves the row loop inside
+both VFs. In this recording, all four rows assigned to each AIV fit in one
+batch with one X transfer and one Y transfer.
+
+On core 0 / AIV0, Timeline shows **5 → 2** MTE2 copies, including gamma,
+and **4 → 1** MTE3 copies. The DMA byte totals stay at
+**2,560 inbound and 1,024 outbound**. VF calls per
+AIV fall from **5 to 2**. VF PMU top-down shows the
+load-barrier stall fraction on this AIV falling from **18.4% to
+0.5%** of optimal slots.
+
+With one batch per AIV, the low-overlap hint returns at **1.99%**.
+Kernel clocks still drop from **7,830 to 7,654**. The short
+demo compares 2 → 5 to show the combined effect of MicroAPI, buffering and
+batching (**8,750 → 7,654 clocks**).
+Source `5_ub_utilization.asc`.
+
+## 5 → 6: fold the reduction and precompute reciprocal RMS
+
+Version 5 accumulates squares across vector chunks, computes RMS and divides
+each input by it. Version 6 folds the squared chunks in pairs before
+reducing. At width 256 the fold point is 128. A separate `ComputeRstdVf`
+computes reciprocal RMS from the row sums. The final VF multiplies each input
+by that reciprocal and applies gamma and int8 quantization.
+
+DMA counts and bytes stay the same on core 0 / AIV0. VF calls per AIV increase
+from **2 to 3**, and PMU vector-loop stalls on that AIV
+rise from **8.3% to 35.3%** of optimal slots. Kernel Summary
+shows **7,654 → 7,698 clocks** (**0.6% more**)
+for this shape. Source `6_binary_sum.asc`.
+
+## What the saved reports can show
+
+Unit utilization and the architecture diagram help choose which pipe to open.
+Instruction-cache events, per-instruction vector utilization and VF IPC help
+inspect a specific VF. Match the same core, source location and work shape when
+using them. For example, a reduction that stores a single result can have
+low lane utilization by design.
+
+These seven reports have no populated Roofline, Speed-of-Light, critical-path,
+bubble, queue-full or UB bank-conflict results. SIMD sampling has raw rows
+without per-address stall attribution in this export. The kernels run on SIMD,
+so the Cube and SIMT analyses are outside this walkthrough.
 
 ## Measured timeline reference: core 0 / AIV0
 
@@ -115,17 +174,17 @@ slot tracks, so visible boxes are not necessarily distinct instructions.
 DMA counts use `MOV_SRC_TO_DST_ALIGNv2`, excluding `MOV_SPR_XN` setup. `RV_VST` is one mnemonic;
 the RVECST lane also contains barriers and end markers.
 
-| Lane / event | 0 | 1 | 2 | 5 |
-| --- | ---: | ---: | ---: | ---: |
-| AIV0_MTE2 / `MOV_SRC_TO_DST_ALIGNv2` | 256 | 129 | 5 | 2 |
-| AIV0_MTE3 / `MOV_SRC_TO_DST_ALIGNv2` | 128 | 128 | 4 | 1 |
-| AIV0_PUSHQ / `VF` | 384 | 385 | 13 | 2 |
-| AIV0_PUSHQ / `PUSH_PB` | 640 | 513 | 17 | 4 |
-| AIV0_RVECLD / `RV_VLD` | 2816 | 2308 | 76 | 56 |
-| AIV0_RVECLD / `RV_VLDI` | 640 | 640 | 20 | 0 |
-| AIV0_RVECST / `RV_VST` | 3328 | 2820 | 92 | 24 |
-| AIV0_RVECST / `RV_SMEM_BAR` | 256 | 256 | 8 | 1 |
-| AIV0_RVECST / `RV_SEND` | 384 | 385 | 13 | 2 |
+| Lane / event | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| AIV0_MTE2 / `MOV_SRC_TO_DST_ALIGNv2` | 256 | 129 | 5 | 5 | 5 | 2 | 2 |
+| AIV0_MTE3 / `MOV_SRC_TO_DST_ALIGNv2` | 128 | 128 | 4 | 4 | 4 | 1 | 1 |
+| AIV0_PUSHQ / `VF` | 384 | 385 | 13 | 5 | 5 | 2 | 3 |
+| AIV0_PUSHQ / `PUSH_PB` | 640 | 513 | 17 | 9 | 9 | 4 | 8 |
+| AIV0_RVECLD / `RV_VLD` | 2816 | 2308 | 76 | 52 | 52 | 56 | 61 |
+| AIV0_RVECLD / `RV_VLDI` | 640 | 640 | 20 | 4 | 4 | 0 | 0 |
+| AIV0_RVECST / `RV_VST` | 3328 | 2820 | 92 | 20 | 20 | 24 | 33 |
+| AIV0_RVECST / `RV_SMEM_BAR` | 256 | 256 | 8 | 4 | 4 | 1 | 2 |
+| AIV0_RVECST / `RV_SEND` | 384 | 385 | 13 | 5 | 5 | 2 | 3 |
 
 Do not label arbitrary whitespace as a measured stall or infer that every
 dependency disappeared. Check the actual overlap values and emitted hints in
@@ -188,4 +247,4 @@ The PNGs in [figures/demo](figures/demo/) are captures of the previous October 2
 CANN multi-core suite. They illustrate the UI only; their timings, instruction
 PCs, counts and hint lists are not evidence for the new recordings. The old raw
 profiles are excluded from the current archive. For the current values, import
-the linked November 30 `.npu-rep` files and use the tables above.
+the November 30 `.npu-rep` files from `RESULTS.html` in the extracted package.
