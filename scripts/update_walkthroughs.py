@@ -2,15 +2,16 @@
 """Write bilingual presenter notes from the seven verified current recordings."""
 import gzip
 import json
+import os
 from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-ROOT = REPO / 'NPUSim_Prof_Live_Demo'
+ROOT = Path(os.environ.get('DEMO_ROOT', REPO / 'NPUSim_Prof_Live_Demo')).resolve()
 
 
 def event_counts(item):
-    path = ROOT / item['artifacts']['traces'][0]
+    path = ROOT / next(p for p in item['artifacts']['traces'] if '/core_0/' in p)
     opener = gzip.open if path.suffix == '.gz' else open
     with opener(path, 'rt') as stream:
         events = json.load(stream)['traceEvents']
@@ -36,13 +37,15 @@ def main():
     items = json.loads((ROOT / 'latest-measurements.json').read_text())
     by_stage = {int(i['variant'].split('_')[3]): i for i in items}
     assert set(by_stage) == set(range(7))
-    assert all(Path(i['run']).name.startswith('npusim_20261105') and i['precision_ok'] for i in items)
+    assert all(Path(i['run']).name.startswith('npusim_20261130') and i['precision_ok'] for i in items)
     metrics = {s: i['summaries'][0]['data'] for s, i in by_stage.items()}
     counts = {s: event_counts(i) for s, i in by_stage.items()}
     clocks = {s: m['kernel_info']['kernel_total_clocks'] for s, m in metrics.items()}
+    november_5_clocks = (112319, 111462, 8789, 8780, 7746, 7720, 7759)
     vf = {s: m['simd_vf_metrics']['vf_total_executions'] for s, m in metrics.items()}
     vf_per = {s: m['simd_vf_metrics']['vf_executions_per_core'] for s, m in metrics.items()}
     active = {s: m['kernel_info']['ai_core_active'] for s, m in metrics.items()}
+    mte2_overlap = {s: metrics[s]['pipeline_overlap']['AIV0_MTE2_vs_AIV0_VEC'] for s in (3, 4, 5)}
     source = 'cann-samples/Samples/2_Performance/rms_norm_quant_story/src/'
     patterns = [('AIV0_MTE2', 'MOV_SRC_TO_DST_ALIGNv2'),
                 ('AIV0_MTE3', 'MOV_SRC_TO_DST_ALIGNv2'), ('AIV0_PUSHQ', 'VF'),
@@ -53,10 +56,12 @@ def main():
     for lane, event in patterns:
         lane_table += f'| {lane} / `{event}` | ' + ' | '.join(str(counts[s][lane, event]) for s in (0, 1, 2, 5)) + ' |\n'
     for base, prefix in ((REPO, 'NPUSim_Prof_Live_Demo/'), (ROOT, '')):
-        table = '| Variant | Kernel clocks | Active AIV | VF total | VF / AIV | .npu-rep |\n| --- | ---: | ---: | ---: | ---: | --- |\n'
+        table = ('| Variant | Nov 5 clocks | Nov 30 clocks | Active AIV | VF total | VF / AIV | .npu-rep |\n'
+                 '| --- | ---: | ---: | ---: | ---: | ---: | --- |\n')
         for s in range(7):
             i = by_stage[s]
-            table += f"| {i['variant'].removeprefix('rms_norm_quant_')} | {clocks[s]:,} | {active[s]} | {vf[s]:,} | {vf_per[s]:g} | [Open]({prefix + i['artifacts']['archives'][0]}) |\n"
+            table += (f"| {i['variant'].removeprefix('rms_norm_quant_')} | {november_5_clocks[s]:,} | {clocks[s]:,} "
+                      f"| {active[s]} | {vf[s]:,} | {vf_per[s]:g} | [Open]({prefix + i['artifacts']['archives'][0]}) |\n")
         diagnostics = '| Variant | Sync detector | Race detector |\n| --- | --- | --- |\n'
         for s in range(7):
             d = by_stage[s].get('detections', {})
@@ -70,20 +75,21 @@ def main():
 [Русская версия](DEMO_STORY_RU.md) · [Setup](README.md) · [Offline results]({prefix}RESULTS.html)
 
 **Four stops, 7–9 minutes: 0 → 1 → 2 → 5.** These reports were recorded on
-November 5, 2026 with CANN **9.3.0 / V100R001C13B046**, build **20261104000324968**.
+November 30, 2026 with CANN **9.3.0 / V100R001C13B076**, build **20261125000323343**,
+and NPUSim **`7cac6a5`**. Each kernel was compiled with **`-g -O3`**.
 The shape is **128 × 256**, the target is Ascend950/dav-3510, and all seven
 numerical checks pass with absolute int8 tolerance 1.
 
 Variants 0 and 1 intentionally launch and record one vector core. Variants 2–6
 launch all **32 AIV lanes** and record with `--core-id all`. The database has
-16 physical core IDs, each with AIV0 and AIV1; the report has 16 per-core trace
+16 physical core IDs (0–7 and 16–23), each with AIV0 and AIV1. The report has 16 per-core trace
 files and `ai_core_active=32`. The VF totals below span all active AIV lanes;
 the timeline event table further down is explicitly for core 0 / AIV0.
 
 {table}
-Kernel clocks measure simulated device execution in the collected report.
-Host recording and analysis take minutes; do not interpret that elapsed time as
-kernel latency. Exact paths, hashes and settings are in
+The November 5 suite used the same shape and AIV scope on CANN build
+`20261104000324968`. Kernel clocks measure simulated device execution.
+Host recording and analysis are measured separately. Paths, hashes and settings are in
 [recording-manifest.json]({prefix}recording-manifest.json).
 
 ## Open the viewer before the presentation
@@ -100,8 +106,8 @@ recompilation. Count `VF` on `AIV0_PUSHQ`, not producer events on PUSHQ_DISPATCH
 
 In **Report statistics**, click **Performance analysis** at the top right.
 Messages appear in the bottom panel's **Hint Message** column. `HintPassed=1`
-means the rule ran; it does not mean a message was emitted. Source-line fields
-may be unspecified for kernel-level hints.
+means the rule ran. Source-line fields may be unspecified for kernel-level hints.
+Small Grid counts physical IDs, so it can show 16 of 32 even for a full 32-AIV launch.
 
 For memory coverage, expand **Memory load analysis → Memory topology**, choose
 **UB**, and check the owner (AIV0 UB). The grid shows addresses touched by
@@ -157,6 +163,11 @@ This comparison combines MicroAPI computation, buffering and batching; it does
 not isolate the contribution of one change. Inspect 3 → 4 to study buffering.
 Fewer DMA commands do not imply a smaller input/output payload.
 
+With double buffering (3 → 4), the reported AIV0 MTE2–vector overlap rises
+from **{mte2_overlap[3]:.2%} to {mte2_overlap[4]:.2%}** and kernel clocks drop
+from **{clocks[3]:,} to {clocks[4]:,}**. Variant 5 records
+**{mte2_overlap[5]:.2%}** overlap and executes **{vf_per[5]:g}** VF calls per AIV.
+
 Source: [5_ub_utilization.asc]({prefix + source}5_ub_utilization.asc).
 
 ## Measured timeline reference: core 0 / AIV0
@@ -197,7 +208,8 @@ To regenerate report 5 from raw data without simulating again:
 cd NPUSim_Prof_Live_Demo
 source demo/env.sh
 RUN="$DEMO_ROOT/{by_stage[5]['run']}"
-python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerated"
+python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerated" \\
+  --feature-list scalar-ipc,vec-ipc,simd-perf,memory-utilization,vf-report-json
 ```
 
 `CANNSIM_COLLECT=all` selects categories, not cores. `REPORT_CORES` defaults to
@@ -210,26 +222,28 @@ The PNGs in [figures/demo](figures/demo/) are captures of the previous October 2
 CANN multi-core suite. They illustrate the UI only; their timings, instruction
 PCs, counts and hint lists are not evidence for the new recordings. The old raw
 profiles are excluded from the current archive. For the current values, import
-the linked November 5 `.npu-rep` files and use the tables above.
+the linked November 30 `.npu-rep` files and use the tables above.
 '''
         ru = f'''# От повторных передач к пакетным вычислениям — новый CANN
 
 [English version](DEMO_STORY.md) · [Подготовка](README.md) · [Все результаты]({prefix}RESULTS.html)
 
 **Четыре остановки, 7–9 минут: 0 → 1 → 2 → 5.** Отчёты записаны
-5 ноября 2026 на CANN **9.3.0 / V100R001C13B046**, сборка **20261104000324968**.
+30 ноября 2026 на CANN **9.3.0 / V100R001C13B076**, сборка **20261125000323343**,
+и NPUSim **`7cac6a5`**. Все ядра собраны с **`-g -O3`**.
 Форма — **128 × 256**, цель — Ascend950/dav-3510. Все семь численных проверок
 пройдены с исходным допуском: абсолютная разница int8 не больше 1.
 
 Варианты 0 и 1 намеренно запускают и записывают одно векторное ядро.
 Варианты 2–6 запускают все **32 дорожки AIV** и записываются с `--core-id all`.
-В базе 16 физических core ID, у каждого есть AIV0 и AIV1; в отчёте 16 трасс,
+В базе 16 физических core ID (0–7 и 16–23), у каждого есть AIV0 и AIV1. В отчёте 16 трасс,
 а `ai_core_active=32`. Суммы VF ниже относятся ко всем активным AIV;
 таблица событий таймлайна ниже относится только к core 0 / AIV0.
 
 {table}
-Такты — время выполнения в модели устройства для собранного отчёта.
-Минуты записи и анализа на компьютере — другая величина. Точные пути, настройки
+В серии от 5 ноября использовались те же форма и число AIV на сборке
+CANN `20261104000324968`. Такты измеряют выполнение в модели устройства.
+Запись и анализ на хосте измеряются отдельно. Точные пути, настройки
 и SHA-256 отчётов есть в [манифесте]({prefix}recording-manifest.json).
 
 ## Перед выступлением: открыть просмотрщик
@@ -246,8 +260,9 @@ PC относится к конкретному бинарнику и после
 
 В правой панели **Report statistics** нажимаем **Performance analysis** сверху
 справа. Сообщения появляются в нижней панели, в столбце **Hint Message**.
-`HintPassed=1` означает, что правило выполнилось; это не означает наличие
-сообщения. Привязка хинта уровня ядра к строке исходника может отсутствовать.
+`HintPassed=1` означает, что правило выполнилось. Привязка хинта уровня ядра
+к строке исходника может отсутствовать. Small Grid считает физические core ID
+и может показать 16 из 32 при запуске всех 32 AIV.
 
 Для памяти открываем **Memory load analysis → Memory topology → UB** и
 проверяем владельца карты — AIV0 UB. Сетка показывает затронутые адреса;
@@ -303,6 +318,12 @@ VF-вызовов на AIV — **{vf_per[2]:g} вместо {vf_per[1]:g}**.
 весь выигрыш нельзя приписать одному из этих изменений. Буферизацию отдельно
 смотрим на 3 → 4. Меньше DMA-команд не означает меньший объём входа и выхода.
 
+На шаге 3 → 4 двойная буферизация увеличивает перекрытие MTE2 и векторных
+вычислений на AIV0 с **{mte2_overlap[3]:.2%} до {mte2_overlap[4]:.2%}**.
+Число тактов падает с **{clocks[3]:,} до {clocks[4]:,}**. У варианта 5
+перекрытие составляет **{mte2_overlap[5]:.2%}**, при этом на каждый AIV
+приходится **{vf_per[5]:g}** VF-вызова.
+
 Исходник: [5_ub_utilization.asc]({prefix + source}5_ub_utilization.asc).
 
 ## Справочная таблица таймлайна: core 0 / AIV0
@@ -344,7 +365,8 @@ RSS ограничен 12 ГиБ, резерв доступной памяти �
 cd NPUSim_Prof_Live_Demo
 source demo/env.sh
 RUN="$DEMO_ROOT/{by_stage[5]['run']}"
-python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerated"
+python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerated" \\
+  --feature-list scalar-ipc,vec-ipc,simd-perf,memory-utilization,vf-report-json
 ```
 
 `CANNSIM_COLLECT=all` выбирает категории, а не ядра.
@@ -356,7 +378,7 @@ python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerate
 PNG в [figures/demo](figures/demo/) сняты с прежней серии на CANN от 28 октября
 с многокорной записью. Они иллюстрируют интерфейс; их такты, PC, счётчики и списки
 хинтов не подтверждают значения новой серии. Старые записи исключены из нового
-архива. Для текущих значений открываем `.npu-rep` от 5 ноября из таблицы выше.
+архива. Для текущих значений открываем `.npu-rep` от 30 ноября из таблицы выше.
 '''
         (base / 'DEMO_STORY.md').write_text(en)
         (base / 'DEMO_STORY_RU.md').write_text(ru)

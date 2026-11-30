@@ -30,6 +30,7 @@ if [[ -d "$PYTHON_DEPS" ]]; then
 fi
 export CANNSIM_COLLECT=all
 export BIPROF_OPTS='-l debug --save_tmp_files --scalar-ipc --vec-ipc --simd-perf --memory-utilization -j 1'
+export CANNSIM_HELPER_REGISTER_DELAY_MS="${CANNSIM_HELPER_REGISTER_DELAY_MS:-1000}"
 
 # Keep the runtime scope-filter build inside the portable workspace.
 if [[ -z ${NPUSIM_SCOPE_FILTER_LIB:-} ]]; then

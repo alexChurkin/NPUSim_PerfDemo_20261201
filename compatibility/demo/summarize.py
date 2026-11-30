@@ -129,7 +129,7 @@ for item in latest:
     warnings = []
     if runlog.exists():
         warnings = sorted({line for line in runlog.read_text(errors='replace').splitlines()
-            if 'without register payload' in line or 'fallback' in line.lower()})
+            if 'without register payload' in line or 'RV_VBR instruction without Sn value' in line})
     sections.append('<h2>' + html.escape(short) + '</h2><p>' + link(item['run'] + '/', 'Profile directory')
         + '</p><p>Collected ' + str(len(traces)) + ' timelines and ' + str(len(vf)) + ' VF report(s).</p>'
         + '<p>' + '<br>'.join(html.escape(k + ': ' + v) for k, v in diagnostics.items()) + '</p>'

@@ -43,8 +43,9 @@ if not runs:
     raise SystemExit('No recorded profile path in ' + sys.argv[1])
 run = pathlib.Path(sys.argv[2]) / runs[-1]
 summaries = list(run.glob('report/**/summary.json'))
-if not summaries or not list(run.glob('report/**/*vf_report.json')):
-    raise SystemExit('Incomplete summary/VF report: ' + str(run))
+if (not summaries or not list(run.glob('report/**/*vf_report.json'))
+        or not list(run.glob('report/**/*.npu-rep'))):
+    raise SystemExit('Missing summary, VF JSON or viewer archive: ' + str(run))
 for path in summaries:
     json.loads(path.read_text())
 CHECK

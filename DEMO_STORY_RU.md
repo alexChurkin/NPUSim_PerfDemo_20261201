@@ -3,28 +3,30 @@
 [English version](DEMO_STORY.md) · [Подготовка](README.md) · [Все результаты](NPUSim_Prof_Live_Demo/RESULTS.html)
 
 **Четыре остановки, 7–9 минут: 0 → 1 → 2 → 5.** Отчёты записаны
-5 ноября 2026 на CANN **9.3.0 / V100R001C13B046**, сборка **20261104000324968**.
+30 ноября 2026 на CANN **9.3.0 / V100R001C13B076**, сборка **20261125000323343**,
+и NPUSim **`7cac6a5`**. Все ядра собраны с **`-g -O3`**.
 Форма — **128 × 256**, цель — Ascend950/dav-3510. Все семь численных проверок
 пройдены с исходным допуском: абсолютная разница int8 не больше 1.
 
 Варианты 0 и 1 намеренно запускают и записывают одно векторное ядро.
 Варианты 2–6 запускают все **32 дорожки AIV** и записываются с `--core-id all`.
-В базе 16 физических core ID, у каждого есть AIV0 и AIV1; в отчёте 16 трасс,
+В базе 16 физических core ID (0–7 и 16–23), у каждого есть AIV0 и AIV1. В отчёте 16 трасс,
 а `ai_core_active=32`. Суммы VF ниже относятся ко всем активным AIV;
 таблица событий таймлайна ниже относится только к core 0 / AIV0.
 
-| Variant | Kernel clocks | Active AIV | VF total | VF / AIV | .npu-rep |
-| --- | ---: | ---: | ---: | ---: | --- |
-| 0_naive | 112,319 | 1 | 384 | 384 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_0_naive/npusim_20261105092401_rms_norm_quant_0_naive/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 1_preload_gamma | 111,462 | 1 | 385 | 385 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_1_preload_gamma/npusim_20261105094102_rms_norm_quant_1_preload_gamma/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 2_multi_core | 8,789 | 32 | 416 | 13 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_2_multi_core/npusim_20261105121908_rms_norm_quant_2_multi_core/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 3_vf | 8,780 | 32 | 160 | 5 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_3_vf/npusim_20261105120957_rms_norm_quant_3_vf/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 4_double_buffer | 7,746 | 32 | 160 | 5 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_4_double_buffer/npusim_20261105121219_rms_norm_quant_4_double_buffer/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 5_ub_utilization | 7,720 | 32 | 64 | 2 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_5_ub_utilization/npusim_20261105121436_rms_norm_quant_5_ub_utilization/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 6_binary_sum | 7,759 | 32 | 96 | 3 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_6_binary_sum/npusim_20261105121642_rms_norm_quant_6_binary_sum/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| Variant | Nov 5 clocks | Nov 30 clocks | Active AIV | VF total | VF / AIV | .npu-rep |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 0_naive | 112,319 | 112,338 | 1 | 384 | 384 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_0_naive/npusim_20261130161245_rms_norm_quant_0_naive/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 1_preload_gamma | 111,462 | 111,486 | 1 | 385 | 385 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_1_preload_gamma/npusim_20261130162854_rms_norm_quant_1_preload_gamma/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 2_multi_core | 8,789 | 8,750 | 32 | 416 | 13 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_2_multi_core/npusim_20261130150506_rms_norm_quant_2_multi_core/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 3_vf | 8,780 | 9,016 | 32 | 160 | 5 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_3_vf/npusim_20261130150931_rms_norm_quant_3_vf/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 4_double_buffer | 7,746 | 7,830 | 32 | 160 | 5 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_4_double_buffer/npusim_20261130160118_rms_norm_quant_4_double_buffer/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 5_ub_utilization | 7,720 | 7,654 | 32 | 64 | 2 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_5_ub_utilization/npusim_20261130160452_rms_norm_quant_5_ub_utilization/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 6_binary_sum | 7,759 | 7,698 | 32 | 96 | 3 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_6_binary_sum/npusim_20261130160836_rms_norm_quant_6_binary_sum/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
 
-Такты — время выполнения в модели устройства для собранного отчёта.
-Минуты записи и анализа на компьютере — другая величина. Точные пути, настройки
+В серии от 5 ноября использовались те же форма и число AIV на сборке
+CANN `20261104000324968`. Такты измеряют выполнение в модели устройства.
+Запись и анализ на хосте измеряются отдельно. Точные пути, настройки
 и SHA-256 отчётов есть в [манифесте](NPUSim_Prof_Live_Demo/recording-manifest.json).
 
 ## Перед выступлением: открыть просмотрщик
@@ -41,8 +43,9 @@ PC относится к конкретному бинарнику и после
 
 В правой панели **Report statistics** нажимаем **Performance analysis** сверху
 справа. Сообщения появляются в нижней панели, в столбце **Hint Message**.
-`HintPassed=1` означает, что правило выполнилось; это не означает наличие
-сообщения. Привязка хинта уровня ядра к строке исходника может отсутствовать.
+`HintPassed=1` означает, что правило выполнилось. Привязка хинта уровня ядра
+к строке исходника может отсутствовать. Small Grid считает физические core ID
+и может показать 16 из 32 при запуске всех 32 AIV.
 
 Для памяти открываем **Memory load analysis → Memory topology → UB** и
 проверяем владельца карты — AIV0 UB. Сетка показывает затронутые адреса;
@@ -59,7 +62,7 @@ gamma и дальнейшие загрузки строк. Смотрим нач
 
 В записанном AIV0 число входных копирований меняется с
 **256 на 129**.
-Такты: **112,319 → 111,462**,
+Такты: **112,338 → 111,486**,
 снижение на **0.8%**.
 По таблице ниже также сравниваем записи в UB и подготовку аргументов.
 Предзагрузка gamma не обязана уменьшать общее число VF-вызовов.
@@ -77,7 +80,7 @@ gamma и дальнейшие загрузки строк. Смотрим нач
 Выходных копирований стало **4
 вместо 128**,
 VF-вызовов на AIV — **13 вместо 385**.
-Такты: **111,462 → 8,789** (12.68×).
+Такты: **111,486 → 8,750** (12.74×).
 Число событий смотрим по конкретной трассе, а сумму по всем ядрам — в сводке.
 
 Исходник: [2_multi_core.asc](NPUSim_Prof_Live_Demo/cann-samples/Samples/2_Performance/rms_norm_quant_story/src/2_multi_core.asc).
@@ -92,11 +95,17 @@ VF-вызовов на AIV — **13 вместо 385**.
 Входные копирования: **5
 → 2**; выходные:
 **4 → 1**.
-Такты: **8,789 → 7,720**,
-снижение на **12.2%**.
+Такты: **8,750 → 7,654**,
+снижение на **12.5%**.
 Здесь одновременно меняются MicroAPI-вычисления, буферизация и работа пачкой;
 весь выигрыш нельзя приписать одному из этих изменений. Буферизацию отдельно
 смотрим на 3 → 4. Меньше DMA-команд не означает меньший объём входа и выхода.
+
+На шаге 3 → 4 двойная буферизация увеличивает перекрытие MTE2 и векторных
+вычислений на AIV0 с **1.71% до 22.23%**.
+Число тактов падает с **9,016 до 7,830**. У варианта 5
+перекрытие составляет **1.99%**, при этом на каждый AIV
+приходится **2** VF-вызова.
 
 Исходник: [5_ub_utilization.asc](NPUSim_Prof_Live_Demo/cann-samples/Samples/2_Performance/rms_norm_quant_story/src/5_ub_utilization.asc).
 
@@ -128,11 +137,11 @@ VF-вызовов на AIV — **13 вместо 385**.
 | --- | ---: | ---: |
 | 0 | 215 | 4096 |
 | 1 | 215 | 3972 |
-| 2 | 215 | 3757 |
+| 2 | 215 | 3753 |
 | 3 | 215 | 3584 |
-| 4 | 215 | 3511 |
-| 5 | 215 | 3715 |
-| 6 | 215 | 3397 |
+| 4 | 215 | 3507 |
+| 5 | 215 | 3716 |
+| 6 | 215 | 3404 |
 
 Прежнее описание об отсутствии PMU-данных к этой серии уже не относится.
 
@@ -143,13 +152,13 @@ VF-вызовов на AIV — **13 вместо 385**.
 
 | Variant | Sync detector | Race detector |
 | --- | --- | --- |
-| 0 | [sync_instruction_detection] Found 3840 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 1 | [sync_instruction_detection] Found 2444 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 2 | [sync_instruction_detection] Found 2813 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 3 | [sync_instruction_detection] Found 3004 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 4 | [sync_instruction_detection] Found 3221 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 5 | [sync_instruction_detection] Found 852 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 6 | [sync_instruction_detection] Found 844 violation(s) — offending input lines: | [data_race_detection] No violations found. |
+| 0 | [sync_instruction_detection] Found 254 violation(s) — offending input lines: | [data_race_detection] No violations found. |
+| 1 | [sync_instruction_detection] Found 254 violation(s) — offending input lines: | [data_race_detection] No violations found. |
+| 2 | [sync_instruction_detection] Found 192 violation(s) — offending input lines: | [data_race_detection] No violations found. |
+| 3 | [sync_instruction_detection] No violations found. | [data_race_detection] No violations found. |
+| 4 | [sync_instruction_detection] No violations found. | [data_race_detection] No violations found. |
+| 5 | [sync_instruction_detection] No violations found. | [data_race_detection] No violations found. |
+| 6 | [sync_instruction_detection] No violations found. | [data_race_detection] No violations found. |
 
 ## Повторный запуск
 
@@ -167,8 +176,9 @@ RSS ограничен 12 ГиБ, резерв доступной памяти �
 ```bash
 cd NPUSim_Prof_Live_Demo
 source demo/env.sh
-RUN="$DEMO_ROOT/results/rms_norm_quant_5_ub_utilization/npusim_20261105121436_rms_norm_quant_5_ub_utilization"
-python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerated"
+RUN="$DEMO_ROOT/results/rms_norm_quant_5_ub_utilization/npusim_20261130160452_rms_norm_quant_5_ub_utilization"
+python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerated" \
+  --feature-list scalar-ipc,vec-ipc,simd-perf,memory-utilization,vf-report-json
 ```
 
 `CANNSIM_COLLECT=all` выбирает категории, а не ядра.
@@ -180,4 +190,4 @@ python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerate
 PNG в [figures/demo](figures/demo/) сняты с прежней серии на CANN от 28 октября
 с многокорной записью. Они иллюстрируют интерфейс; их такты, PC, счётчики и списки
 хинтов не подтверждают значения новой серии. Старые записи исключены из нового
-архива. Для текущих значений открываем `.npu-rep` от 5 ноября из таблицы выше.
+архива. Для текущих значений открываем `.npu-rep` от 30 ноября из таблицы выше.

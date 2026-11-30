@@ -13,13 +13,11 @@ download is pinned to the checked-out Git commit and verified against its checks
 The launcher checks the archive's SHA-256 before extraction and applies the
 tracked wrappers in `compatibility/demo/`. It selects the newest installed CANN
 by version and build timestamp, or honors an explicit `CANN_SETENV`.
-The complete build and numerical/profile checks of all seven variants passed on CANN
-**9.3.0**, build **20261104000324968** (November 4), on Linux x86_64.
-Other newer builds still need validation against their simulator/helper ABI.
+The seven saved variants were built with Bisheng `-g -O3` on CANN **9.3.0**,
+build **20261125000323343**, and recorded with NPUSim **`7cac6a5`** on Linux x86_64.
 Changing CANN preserves the old build directory and configures a fresh one.
-On the tested host, variant 2 took about nine minutes with the two-core cap;
-variant 5 took about two and a half minutes. Full simulation includes host-side
-recording and report generation, so these times are not kernel timings.
+[RESULTS.html](NPUSim_Prof_Live_Demo/RESULTS.html) reports simulator wall time
+and simulated kernel clocks for each variant.
 
 From a repository checkout, prepare the package without building or running it:
 
@@ -31,8 +29,8 @@ This also updates launch wrappers in a previously extracted package. Run it
 after pulling repository updates. Existing saved reports remain available.
 
 **Presentation walkthrough:** [English](DEMO_STORY.md) · [Русский](DEMO_STORY_RU.md).
-Both versions cover the same four reports, 0 → 1 → 2 → 5, with narration,
-exact timeline comparisons from the new recordings. Existing viewer screenshots
+Both versions cover the same four reports, 0 → 1 → 2 → 5, with narration and
+timeline counts from the November 30 recordings. Existing viewer screenshots
 are explicitly historical and show the previous 32-core suite.
 
 ## Download and extract
@@ -92,9 +90,8 @@ In the web viewer, choose **en** for English labels. To open hints, click
 **Performance analysis** at the top right of **Report statistics**; messages
 appear in the bottom **Performance analysis** panel. For memory coverage, open
 **Memory load analysis → full-screen icon → Memory topology**, then click the
-**UB** block or its tab on the right. The saved RMSNorm profiles contain heatmap
-data only for UB; the other memory tabs are viewer capabilities, not additional
-recorded datasets in these examples.
+**UB** block or its tab on the right. The saved RMSNorm profiles contain UB heatmap data. The report archives also
+include Source/Assembly mappings from the debug build.
 
 The walkthroughs link the exact four reports to use. For a standalone timeline,
 load a `core_0/trace_core0.json` in Chromium at `chrome://tracing`; that viewer does
@@ -113,35 +110,34 @@ the host requirements are installed.
 
 | Component | Tested version / upstream base | Download or source |
 | --- | --- | --- |
-| CANN | **9.3.0**, internal version `V100R001C13B046`, build `20261104000324968` | [Matching Huawei build](https://ascend.devcloud.huaweicloud.com/artifactory/cann-run-mirror/software/master/20261104000324968/) · [CANN download portal](https://www.hiascend.com/developer/download/community/result?module=cann) |
-| npu-simulator | `1185ddf016a0e3563c0d3af80305d7ea78c81fe9` | [Exact commit](https://gitcode.com/cann/npu-simulator/commit/1185ddf016a0e3563c0d3af80305d7ea78c81fe9) |
+| CANN | **9.3.0**, internal version `V100R001C13B076`, build `20261125000323343` | [Matching Huawei build](https://ascend.devcloud.huaweicloud.com/artifactory/cann-run-mirror/software/master/20261125000323343/) · [CANN download portal](https://www.hiascend.com/developer/download/community/result?module=cann) |
+| npu-simulator | `7cac6a5770696dca026b4990728db13f5ecea7ce` | [Exact commit](https://gitcode.com/cann/npu-simulator/commit/7cac6a5770696dca026b4990728db13f5ecea7ce) |
 | cann-samples | `5c6e28cc7fce6fbeb9b67befcde98a6a4dc492ed` | [Exact commit](https://gitcode.com/cann/cann-samples/commit/5c6e28cc7fce6fbeb9b67befcde98a6a4dc492ed) |
 
 Install the x86_64 CANN toolkit and 950 ops packages from the matching build.
-The Git hashes are upstream base revisions. The bundled sources include demo
-modifications: the 128 × 256 shape, offline build/launch wrappers, and the fix
-for empty RV_VBR register payloads. Use the bundled sources to reproduce the reports.
+The bundled NPUSim sources match the listed commit. The bundled `cann-samples`
+sources use the 128 × 256 demo shape and configurable AIV count. Use the bundled
+sources to reproduce the reports. Set `SIMULATOR_DIR` to use a different NPUSim
+checkout.
 
 CANN is auto-detected, including when several installations exist. Existing
 checkouts can update their wrappers with `bash prepare.sh`; the new archive
 already includes them. To select a specific build:
 
 ```bash
-export CANN_SETENV=/actual/path/to/cann/bin/setenv.bash
+export CANN_SETENV=/actual/path/to/cann-9.3.0/set_env.sh
 ```
 
-For the newer installation tested here:
+For a dated installation:
 
 ```bash
-CANN_SETENV=/usr/local/Ascend/20261104000324968/cann-9.3.0/x86_64-linux/bin/setenv.bash bash start.sh 2 5
+CANN_SETENV=/usr/local/Ascend/20261125000323343/cann-9.3.0/set_env.sh bash start.sh 2 5
 ```
 
 This command works from either the repository root or the prepared package.
-All seven saved profiles in the current archive were recorded on November 5
-using the November 4 CANN build. The archive excludes the old recordings.
+The November 30 recordings use helper **0.8.0** and SQLite data contract **7**.
 [recording-manifest.json](NPUSim_Prof_Live_Demo/recording-manifest.json) contains
-the exact run paths, report hashes, launch/collection scope and guard settings.
-The bundled NPUSim sources work with this helper without an ABI patch.
+the run paths, report hashes, collection settings and resource limits.
 
 ## Build and run
 
@@ -155,18 +151,18 @@ bash start.sh build           # build only
 bash start.sh --list          # print variant descriptions and exit
 ```
 
-No menus or prompts. Progress appears in the console; detailed commands and
-output go to `logs/`. Single-core variants 0 and 1 take many minutes each, so
+Progress appears in the console. Detailed commands and output go to `logs/`. Single-core variants 0 and 1 take many minutes each, so
 prepare recordings before the talk. The default shape is **128 × 256**.
 Each run checks the output with absolute int8 tolerance 1. Variants 0 and 1
 intentionally launch and record one vector core. Variants 2–6 launch up to
 **32 AIV lanes** (`RMS_DEMO_CORES=32`) and record with `REPORT_CORES=all` by default.
-The 32 AIV lanes appear as 16 physical core IDs, each with AIV0 and AIV1;
-verify `ai_core_active=32` and both core types in the recorded database.
+The 32 AIV lanes appear as 16 physical core IDs (0–7 and 16–23), each with AIV0 and AIV1.
+Verify `ai_core_active=32` and both core types in the recorded database.
 `CANNSIM_COLLECT=all` selects collection categories, not the number of cores.
 The old October 28 screenshots are only UI illustrations; use the linked
-November 5 reports for current measurements.
-New runs have timestamped folders.
+November 30 reports for current measurements.
+New runs have timestamped folders. Small Grid counts physical IDs in this
+NPUSim revision. It can report 16 of 32 for a launch that uses all 32 AIV lanes.
 
 Local recording uses two CPU affinity slots, two model worker threads and one
 report worker. `demo/limited_run.py` monitors the entire subprocess tree, including
@@ -205,8 +201,6 @@ For a direct simulator command, after building:
 
 ```bash
 source demo/env.sh
-export CANNSIM_COLLECT=all
-export BIPROF_OPTS='-l debug --save_tmp_files --scalar-ipc --vec-ipc --simd-perf --memory-utilization -j 1'
 python3 "$DEMO_ROOT/demo/limited_run.py" python3 -m npusim.main record \
   "$BUILD_DIR/Samples/2_Performance/rms_norm_quant_story/rms_norm_quant_5_ub_utilization" \
   -s Ascend950 -g vf -n all -o "$RESULTS_DIR/rms_norm_quant_5_ub_utilization"
@@ -216,13 +210,19 @@ Regenerate a report from a saved record without running the simulator again:
 
 ```bash
 source demo/env.sh
-RUN="$DEMO_ROOT/results/rms_norm_quant_5_ub_utilization/npusim_20261105121436_rms_norm_quant_5_ub_utilization"
-python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerated"
+RUN="$DEMO_ROOT/results/rms_norm_quant_5_ub_utilization/npusim_20261130160452_rms_norm_quant_5_ub_utilization"
+python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerated" \
+  --feature-list scalar-ipc,vec-ipc,simd-perf,memory-utilization,vf-report-json
 ```
 
-The bundled standalone `report` command exports VF JSON by default. It analyzes
-the saved record without rerunning the kernel; the original reports used by the
-walkthrough remain available alongside the regenerated output.
+`vf-report-json` requests the VF JSON on standalone `report`. The demo pins
+scalar IPC, vector IPC, SIMD performance and memory utilization through
+`BIPROF_OPTS` for comparable runs. With `BIPROF_OPTS` unset, NPUSim's default
+preset also enables SIMD sampling, Roofline, Speed of Light and bubble analysis.
+The saved recording can be analyzed with a different feature list.
+The saved archives already contain source text. Regeneration reads source
+files at the paths recorded by the debug object. Rebuild and record from the
+extracted directory to capture paths on a different host.
 
 ## Files
 

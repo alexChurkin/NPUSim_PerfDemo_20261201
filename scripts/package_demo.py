@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Package one verified November 5 recording per variant, excluding old profiles."""
+"""Package one verified recording per RMSNorm variant."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import sqlite3
 import struct
 import tarfile
 
 REPO = Path(__file__).resolve().parent.parent
-ROOT = REPO / 'NPUSim_Prof_Live_Demo'
-BUILD = '20261104000324968'
+ROOT = Path(os.environ.get('DEMO_ROOT', REPO / 'NPUSim_Prof_Live_Demo')).resolve()
+BUILD = '20261125000323343'
+RECORDED_ON = '2026-11-30'
+NPUSIM_COMMIT = '7cac6a5770696dca026b4990728db13f5ecea7ce'
 VARIANTS = ('0_naive', '1_preload_gamma', '2_multi_core', '3_vf',
             '4_double_buffer', '5_ub_utilization', '6_binary_sum')
 
@@ -30,6 +33,7 @@ def validate_rep(data):
     names = set()
     for i in range(count):
         mark, name, kind, _, _, size, start = struct.unpack_from('<8s128sHHIQQ', data, head + i * entry)
+        name = name.rstrip(b'\0')
         assert mark == magic and name not in names and start == offset and size > 0
         names.add(name)
         offset = start + size
@@ -44,6 +48,7 @@ def validate_rep(data):
                 if line.strip():
                     json.loads(line)
     assert offset == len(data)
+    return names
 
 
 def main():
@@ -56,7 +61,7 @@ def main():
     for variant in VARIANTS:
         item = by_name['rms_norm_quant_' + variant]
         run = ROOT / item['run']
-        assert run.name.startswith('npusim_20261105'), run
+        assert run.name.startswith('npusim_' + RECORDED_ON.replace('-', '')), run
         assert item.get('precision_ok'), f'Precision not verified: {run}'
         log = ROOT / item['console_log']
         text = log.read_text()
@@ -71,6 +76,12 @@ def main():
         for db in databases:
             with sqlite3.connect(db.resolve().as_uri() + '?mode=ro', uri=True) as conn:
                 assert conn.execute('PRAGMA quick_check').fetchone() == ('ok',), db
+                assert conn.execute(
+                    "SELECT KernelInfoVal FROM KernelInfo WHERE KernelInfoAttr = 'helper_version'"
+                ).fetchone() == ('0.8.0',), db
+                assert conn.execute(
+                    "SELECT KernelInfoVal FROM KernelInfo WHERE KernelInfoAttr = 'contract_version'"
+                ).fetchone() == (7,), db
                 active_aiv = conn.execute('''
                     SELECT COUNT(*) FROM (
                         SELECT DISTINCT ExecInstrCoreId, CoreTypeId
@@ -83,13 +94,13 @@ def main():
         assert len(item['artifacts']['traces']) == (1 if stage < 2 else 16), run
         assert item['summaries'][0]['data']['kernel_info']['ai_core_active'] == expected_aiv, run
         for report in reports:
-            validate_rep(report.read_bytes())
+            entries = validate_rep(report.read_bytes())
+            assert {b'SourceFiles.csv', b'SourceLines.csv', b'DebugInfo.csv'} <= entries, report
         selected.append(Path(item['run']))
         logs.add(Path(item['console_log']))
         records.append({
             'variant': item['variant'], 'run': item['run'],
             'console_log': item['console_log'], 'precision_ok': True,
-            'report_refresh_log': None if stage < 2 else f'logs/report_refresh_{stage}.log',
             'launch_core_cap': expected_aiv,
             'report_core_selection': '0' if stage < 2 else 'all',
             'active_aiv': active_aiv,
@@ -97,13 +108,17 @@ def main():
             'detections': item.get('detections', {}),
             'reports': [{'path': str(p.relative_to(ROOT)), 'sha256': digest(p)} for p in reports],
         })
-    manifest = {'schema_version': 2, 'recorded_on': '2026-11-05', 'cann_version': '9.3.0',
-                'cann_build': BUILD, 'cann_internal_version': 'V100R001C13B046',
+    manifest = {'schema_version': 2, 'recorded_on': RECORDED_ON, 'cann_version': '9.3.0',
+                'cann_build': BUILD, 'cann_internal_version': 'V100R001C13B076',
+                'npusim_commit': NPUSIM_COMMIT, 'helper_version': '0.8.0', 'contract_version': 7,
+                'device_compile_flags': ['-g', '--npu-arch=dav-3510', '-O3'],
                 'shape': [128, 256], 'multi_core_launch_cap': 32,
                 'report_core_selection': {'0-1': '0', '2-6': 'all'},
                 'cpu_affinity_slots': 2, 'model_worker_threads': 2,
+                'helper_register_delay_ms': 1000, 'collection': 'all',
+                'report_features': ['scalar-ipc', 'vec-ipc', 'simd-perf', 'memory-utilization', 'vf-report-json'],
                 'rss_limit_mib': 12288, 'memory_reserve_mib': 1536,
-                'timeout_seconds': {str(stage): 3600 for stage in range(7)},
+                'timeout_seconds': {str(stage): 3600 if stage < 2 else 900 for stage in range(7)},
                 'runs': records}
     (ROOT / 'recording-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     # Publish only this suite in the measurement index. Old local runs stay on disk.
@@ -112,7 +127,7 @@ def main():
 
     output = REPO / 'NPUSim_Prof_Live_Demo.tar.gz'
     temporary = output.with_name(output.name + '.tmp')
-    excluded = {'build', 'results', 'logs', '.cache', '.development'}
+    excluded = {'build', 'results', 'logs', 'acl-logs', '.cache', '.development'}
 
     def filter_entry(info):
         parts = Path(info.name).parts
@@ -130,9 +145,7 @@ def main():
             archive.add(child, arcname=f'{ROOT.name}/{child.name}', filter=filter_entry)
         for run in selected:
             archive.add(ROOT / run, arcname=f'{ROOT.name}/{run}', filter=filter_entry)
-        for log in sorted(logs | {Path('logs/build.log'), Path('logs/build.console.log'),
-                                  Path('logs/summary.log')} |
-                          {Path(f'logs/report_refresh_{stage}.log') for stage in range(2, 7)}):
+        for log in sorted(logs | {Path('logs/build.log'), Path('logs/summary.log')}):
             if (ROOT / log).is_file():
                 archive.add(ROOT / log, arcname=f'{ROOT.name}/{log}')
     with tarfile.open(temporary) as archive:
@@ -141,7 +154,6 @@ def main():
                          if n.startswith(ROOT.name + '/results/')}
         assert archived_runs == {str(run) for run in selected}, archived_runs
         assert sum(n.endswith('.npu-rep') for n in names) == 7
-        assert not any('/npusim_20261103' in n for n in names)
     checksum = digest(temporary)
     temporary.replace(output)
     (REPO / (output.name + '.sha256')).write_text(checksum + '  ' + output.name + '\n')

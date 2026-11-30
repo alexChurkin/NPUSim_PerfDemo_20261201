@@ -3,29 +3,30 @@
 [Русская версия](DEMO_STORY_RU.md) · [Setup](README.md) · [Offline results](NPUSim_Prof_Live_Demo/RESULTS.html)
 
 **Four stops, 7–9 minutes: 0 → 1 → 2 → 5.** These reports were recorded on
-November 5, 2026 with CANN **9.3.0 / V100R001C13B046**, build **20261104000324968**.
+November 30, 2026 with CANN **9.3.0 / V100R001C13B076**, build **20261125000323343**,
+and NPUSim **`7cac6a5`**. Each kernel was compiled with **`-g -O3`**.
 The shape is **128 × 256**, the target is Ascend950/dav-3510, and all seven
 numerical checks pass with absolute int8 tolerance 1.
 
 Variants 0 and 1 intentionally launch and record one vector core. Variants 2–6
 launch all **32 AIV lanes** and record with `--core-id all`. The database has
-16 physical core IDs, each with AIV0 and AIV1; the report has 16 per-core trace
+16 physical core IDs (0–7 and 16–23), each with AIV0 and AIV1. The report has 16 per-core trace
 files and `ai_core_active=32`. The VF totals below span all active AIV lanes;
 the timeline event table further down is explicitly for core 0 / AIV0.
 
-| Variant | Kernel clocks | Active AIV | VF total | VF / AIV | .npu-rep |
-| --- | ---: | ---: | ---: | ---: | --- |
-| 0_naive | 112,319 | 1 | 384 | 384 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_0_naive/npusim_20261105092401_rms_norm_quant_0_naive/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 1_preload_gamma | 111,462 | 1 | 385 | 385 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_1_preload_gamma/npusim_20261105094102_rms_norm_quant_1_preload_gamma/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 2_multi_core | 8,789 | 32 | 416 | 13 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_2_multi_core/npusim_20261105121908_rms_norm_quant_2_multi_core/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 3_vf | 8,780 | 32 | 160 | 5 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_3_vf/npusim_20261105120957_rms_norm_quant_3_vf/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 4_double_buffer | 7,746 | 32 | 160 | 5 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_4_double_buffer/npusim_20261105121219_rms_norm_quant_4_double_buffer/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 5_ub_utilization | 7,720 | 32 | 64 | 2 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_5_ub_utilization/npusim_20261105121436_rms_norm_quant_5_ub_utilization/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
-| 6_binary_sum | 7,759 | 32 | 96 | 3 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_6_binary_sum/npusim_20261105121642_rms_norm_quant_6_binary_sum/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| Variant | Nov 5 clocks | Nov 30 clocks | Active AIV | VF total | VF / AIV | .npu-rep |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 0_naive | 112,319 | 112,338 | 1 | 384 | 384 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_0_naive/npusim_20261130161245_rms_norm_quant_0_naive/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 1_preload_gamma | 111,462 | 111,486 | 1 | 385 | 385 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_1_preload_gamma/npusim_20261130162854_rms_norm_quant_1_preload_gamma/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 2_multi_core | 8,789 | 8,750 | 32 | 416 | 13 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_2_multi_core/npusim_20261130150506_rms_norm_quant_2_multi_core/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 3_vf | 8,780 | 9,016 | 32 | 160 | 5 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_3_vf/npusim_20261130150931_rms_norm_quant_3_vf/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 4_double_buffer | 7,746 | 7,830 | 32 | 160 | 5 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_4_double_buffer/npusim_20261130160118_rms_norm_quant_4_double_buffer/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 5_ub_utilization | 7,720 | 7,654 | 32 | 64 | 2 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_5_ub_utilization/npusim_20261130160452_rms_norm_quant_5_ub_utilization/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
+| 6_binary_sum | 7,759 | 7,698 | 32 | 96 | 3 | [Open](NPUSim_Prof_Live_Demo/results/rms_norm_quant_6_binary_sum/npusim_20261130160836_rms_norm_quant_6_binary_sum/report/results/0000_rms_norm_quant_reports/0000_rms_norm_quant.npu-rep) |
 
-Kernel clocks measure simulated device execution in the collected report.
-Host recording and analysis take minutes; do not interpret that elapsed time as
-kernel latency. Exact paths, hashes and settings are in
+The November 5 suite used the same shape and AIV scope on CANN build
+`20261104000324968`. Kernel clocks measure simulated device execution.
+Host recording and analysis are measured separately. Paths, hashes and settings are in
 [recording-manifest.json](NPUSim_Prof_Live_Demo/recording-manifest.json).
 
 ## Open the viewer before the presentation
@@ -42,8 +43,8 @@ recompilation. Count `VF` on `AIV0_PUSHQ`, not producer events on PUSHQ_DISPATCH
 
 In **Report statistics**, click **Performance analysis** at the top right.
 Messages appear in the bottom panel's **Hint Message** column. `HintPassed=1`
-means the rule ran; it does not mean a message was emitted. Source-line fields
-may be unspecified for kernel-level hints.
+means the rule ran. Source-line fields may be unspecified for kernel-level hints.
+Small Grid counts physical IDs, so it can show 16 of 32 even for a full 32-AIV launch.
 
 For memory coverage, expand **Memory load analysis → Memory topology**, choose
 **UB**, and check the owner (AIV0 UB). The grid shows addresses touched by
@@ -60,7 +61,7 @@ rows on the same core.”
 
 The recorded AIV0 input transfers change from
 **256 to 129**.
-Kernel clocks change from **112,319 to 111,462**
+Kernel clocks change from **112,338 to 111,486**
 (0.8% reduction).
 Use the table below to compare stores and setup events as well; gamma preload
 does not necessarily reduce the total number of VF calls.
@@ -78,7 +79,7 @@ row sequence.”
 Recorded output transfers change from
 **128 to 4**,
 and VF executions per AIV from **385 to 13**. Kernel clocks change
-from **111,462 to 8,789** (12.68×).
+from **111,486 to 8,750** (12.74×).
 Use the per-core trace for event counts and the summary for whole-kernel totals.
 
 Source: [2_multi_core.asc](NPUSim_Prof_Live_Demo/cann-samples/Samples/2_Performance/rms_norm_quant_story/src/2_multi_core.asc).
@@ -93,11 +94,16 @@ the recurring MTE2/MTE3 transfers and the vector load/store groups.”
 Input-copy events change from **5
 to 2**; output copies change from
 **4 to 1**.
-Kernel clocks fall from **8,789 to 7,720**
-(12.2% reduction).
+Kernel clocks fall from **8,750 to 7,654**
+(12.5% reduction).
 This comparison combines MicroAPI computation, buffering and batching; it does
 not isolate the contribution of one change. Inspect 3 → 4 to study buffering.
 Fewer DMA commands do not imply a smaller input/output payload.
+
+With double buffering (3 → 4), the reported AIV0 MTE2–vector overlap rises
+from **1.71% to 22.23%** and kernel clocks drop
+from **9,016 to 7,830**. Variant 5 records
+**1.99%** overlap and executes **2** VF calls per AIV.
 
 Source: [5_ub_utilization.asc](NPUSim_Prof_Live_Demo/cann-samples/Samples/2_Performance/rms_norm_quant_story/src/5_ub_utilization.asc).
 
@@ -130,11 +136,11 @@ absence of PMU data no longer describes this suite.
 | --- | ---: | ---: |
 | 0 | 215 | 4096 |
 | 1 | 215 | 3972 |
-| 2 | 215 | 3757 |
+| 2 | 215 | 3753 |
 | 3 | 215 | 3584 |
-| 4 | 215 | 3511 |
-| 5 | 215 | 3715 |
-| 6 | 215 | 3397 |
+| 4 | 215 | 3507 |
+| 5 | 215 | 3716 |
+| 6 | 215 | 3404 |
 
 ## Numerical checks and detectors
 
@@ -143,13 +149,13 @@ different questions, and their findings remain visible:
 
 | Variant | Sync detector | Race detector |
 | --- | --- | --- |
-| 0 | [sync_instruction_detection] Found 3840 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 1 | [sync_instruction_detection] Found 2444 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 2 | [sync_instruction_detection] Found 2813 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 3 | [sync_instruction_detection] Found 3004 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 4 | [sync_instruction_detection] Found 3221 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 5 | [sync_instruction_detection] Found 852 violation(s) — offending input lines: | [data_race_detection] No violations found. |
-| 6 | [sync_instruction_detection] Found 844 violation(s) — offending input lines: | [data_race_detection] No violations found. |
+| 0 | [sync_instruction_detection] Found 254 violation(s) — offending input lines: | [data_race_detection] No violations found. |
+| 1 | [sync_instruction_detection] Found 254 violation(s) — offending input lines: | [data_race_detection] No violations found. |
+| 2 | [sync_instruction_detection] Found 192 violation(s) — offending input lines: | [data_race_detection] No violations found. |
+| 3 | [sync_instruction_detection] No violations found. | [data_race_detection] No violations found. |
+| 4 | [sync_instruction_detection] No violations found. | [data_race_detection] No violations found. |
+| 5 | [sync_instruction_detection] No violations found. | [data_race_detection] No violations found. |
+| 6 | [sync_instruction_detection] No violations found. | [data_race_detection] No violations found. |
 
 ## Reproduce or regenerate
 
@@ -167,8 +173,9 @@ To regenerate report 5 from raw data without simulating again:
 ```bash
 cd NPUSim_Prof_Live_Demo
 source demo/env.sh
-RUN="$DEMO_ROOT/results/rms_norm_quant_5_ub_utilization/npusim_20261105121436_rms_norm_quant_5_ub_utilization"
-python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerated"
+RUN="$DEMO_ROOT/results/rms_norm_quant_5_ub_utilization/npusim_20261130160452_rms_norm_quant_5_ub_utilization"
+python3 -m npusim.main report -e "$RUN/record" -n all -o "$RUN/report-regenerated" \
+  --feature-list scalar-ipc,vec-ipc,simd-perf,memory-utilization,vf-report-json
 ```
 
 `CANNSIM_COLLECT=all` selects categories, not cores. `REPORT_CORES` defaults to
@@ -181,4 +188,4 @@ The PNGs in [figures/demo](figures/demo/) are captures of the previous October 2
 CANN multi-core suite. They illustrate the UI only; their timings, instruction
 PCs, counts and hint lists are not evidence for the new recordings. The old raw
 profiles are excluded from the current archive. For the current values, import
-the linked November 5 `.npu-rep` files and use the tables above.
+the linked November 30 `.npu-rep` files and use the tables above.
