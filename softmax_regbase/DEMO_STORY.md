@@ -17,9 +17,9 @@ December 1, 2026, CANN `20261125000323343` and NPUSim `7cac6a5`. All eight refer
 | `6_merged_vf` | 5,774 | +0.8% | 16 | 2 / 2 | 13.13% |
 | `7_merged_vf_direct` | 5,353 | -7.3% | 16 | 2 / 2 | 15.21% |
 
-Open the named `.npu-rep` from the archive index before each step. The filename at the top right of every screenshot identifies the open report. **Source** shows executed code and its instruction counters. **Timeline** shows when work ran on each pipeline. DMA and overlap figures below refer to core 0 / AIV0. VF totals count all four AIV blocks. The clock deltas compare adjacent recordings.
+Open the named `.npu-rep` from the archive index before each step. The captions identify the open report. **Source** shows executed code and its instruction counters. **Timeline** shows when work ran on each pipeline. DMA and overlap figures below refer to core 0 / AIV0. VF totals count all four AIV blocks. The clock deltas compare adjacent recordings.
 
-The paired **Timeline** screenshots show selected events from the archived core 0 / AIV0 traces (`records/<variant>/core_0/`) in the web viewer. Both variants use one horizontal scale. The viewer sets zero to the earliest displayed event in each pair. The counts in parentheses refer to the displayed events.
+The paired **Timeline** screenshots show selected events from the archived core 0 / AIV0 traces (`records/<variant>/core_0/`) in the web viewer. The **Before** and **After** headings name the two reports. Both panels repeat the same horizontal scale. The viewer sets zero to the earliest displayed event in each pair. The counts in parentheses refer to the displayed events.
 
 ## 0 → 1 · Fuse MemBase operations into three RegBase passes
 
