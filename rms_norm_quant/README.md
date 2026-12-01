@@ -1,6 +1,6 @@
 # NPUSim profiling demo
 
-[Download the archive with all seven `.npu-rep` reports](https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20261105/main/rms_norm_quant/NPUSim_Prof_Live_Demo.tar.gz) · [SHA-256 checksum](https://raw.githubusercontent.com/alexChurkin/NPUSim_PerfDemo_20261105/main/rms_norm_quant/NPUSim_Prof_Live_Demo.tar.gz.sha256)
+[Download the archive with all seven `.npu-rep` reports](https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20261201/main/rms_norm_quant/NPUSim_Prof_Live_Demo.tar.gz) · [SHA-256 checksum](https://raw.githubusercontent.com/alexChurkin/NPUSim_PerfDemo_20261201/main/rms_norm_quant/NPUSim_Prof_Live_Demo.tar.gz.sha256)
 
 Extract the archive and open `RESULTS.html` inside `NPUSim_Prof_Live_Demo/`.
 The page links to the local reports and timeline files.
@@ -50,8 +50,8 @@ With Git and Git LFS installed, retrieve the archive with explicit download prog
 
 ```bash
 git lfs install
-GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/alexChurkin/NPUSim_PerfDemo_20261105.git
-cd NPUSim_PerfDemo_20261105
+GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/alexChurkin/NPUSim_PerfDemo_20261201.git
+cd NPUSim_PerfDemo_20261201
 git -c lfs.forceprogress=true lfs pull
 cd rms_norm_quant
 ```

@@ -1,6 +1,6 @@
 # Softmax RegBase
 
-[English walkthrough](DEMO_STORY.md) · [Русский сценарий](DEMO_STORY_RU.md) · [Download all eight reports](https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20261105/main/softmax_regbase/Softmax_RegBase_Reports.tar.gz) · [SHA-256](https://raw.githubusercontent.com/alexChurkin/NPUSim_PerfDemo_20261105/main/softmax_regbase/Softmax_RegBase_Reports.tar.gz.sha256)
+[English walkthrough](DEMO_STORY.md) · [Русский сценарий](DEMO_STORY_RU.md) · [Download all eight reports](https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20261201/main/softmax_regbase/Softmax_RegBase_Reports.tar.gz) · [SHA-256](https://raw.githubusercontent.com/alexChurkin/NPUSim_PerfDemo_20261201/main/softmax_regbase/Softmax_RegBase_Reports.tar.gz.sha256)
 
 Extract the archive and open `Softmax_RegBase_Reports/RESULTS.html`. It links to eight local `.npu-rep` files. Open any of them in the [viewer](https://profiling-report.vercel.app/?locale=en). The archive also contains the bilingual walkthroughs, screenshots, source snapshot, SQLite recordings and logs.
 

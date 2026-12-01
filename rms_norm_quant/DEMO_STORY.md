@@ -1,6 +1,6 @@
 # From repeated traffic to batched computation — new CANN recordings
 
-[Русская версия](DEMO_STORY_RU.md) · [Setup](README.md) · [Download the report archive](https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20261105/main/rms_norm_quant/NPUSim_Prof_Live_Demo.tar.gz)
+[Русская версия](DEMO_STORY_RU.md) · [Setup](README.md) · [Download the report archive](https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20261201/main/rms_norm_quant/NPUSim_Prof_Live_Demo.tar.gz)
 
 **Full walkthrough: 0 → 1 → 2 → 3 → 4 → 5 → 6.** The short demo follows
 0 → 1 → 2 → 5. These reports were recorded on

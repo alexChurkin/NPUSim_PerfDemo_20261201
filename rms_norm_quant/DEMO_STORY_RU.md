@@ -1,6 +1,6 @@
 # От повторных передач к пакетным вычислениям — новый CANN
 
-[English version](DEMO_STORY.md) · [Подготовка](README.md) · [Скачать архив с отчётами](https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20261105/main/rms_norm_quant/NPUSim_Prof_Live_Demo.tar.gz)
+[English version](DEMO_STORY.md) · [Подготовка](README.md) · [Скачать архив с отчётами](https://media.githubusercontent.com/media/alexChurkin/NPUSim_PerfDemo_20261201/main/rms_norm_quant/NPUSim_Prof_Live_Demo.tar.gz)
 
 **Полный сценарий: 0 → 1 → 2 → 3 → 4 → 5 → 6.** Для короткого показа
 подойдёт маршрут 0 → 1 → 2 → 5. Отчёты записаны
