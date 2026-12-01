@@ -19,6 +19,8 @@ December 1, 2026, CANN `20261125000323343` and NPUSim `7cac6a5`. All eight refer
 
 Open the named `.npu-rep` from the archive index before each step. The filename at the top right of every screenshot identifies the open report. **Source** shows executed code and its instruction counters. **Timeline** shows when work ran on each pipeline. DMA and overlap figures below refer to core 0 / AIV0. VF totals count all four AIV blocks. The clock deltas compare adjacent recordings.
 
+The paired **Timeline** screenshots show selected events from the archived core 0 / AIV0 traces (`records/<variant>/core_0/`) in the web viewer. Both variants use one horizontal scale. The viewer sets zero to the earliest displayed event in each pair. The counts in parentheses refer to the displayed events.
+
 ## 0 → 1 · Fuse MemBase operations into three RegBase passes
 
 **Where to look.** In report `0_membase`, open **Source** and search for `AscendC::ReduceMax(reduce`. The two reductions each have a vector-to-scalar wait and scalar read. Between them the code separately subtracts the maximum and computes the exponentials. Those boundaries point to a way to remove intermediate UB traffic and scalar handoffs.
@@ -28,6 +30,10 @@ Open the named `.npu-rep` from the archive index before each step. The filename 
 *Report 0, before the change. Follow the two `ReadReduction(reduce)` calls on lines 96 and 106 to the helper on lines 77–83.*
 
 **What changed.** Three explicit RegBase VFs handle max, exponentials plus sum, and normalization. DMA still transfers two rows at a time. Kernel time falls from **13,253 to 6,942 clocks (−47.6%)**, with **160 → 96** VF executions.
+
+![Timeline 0 → 1 · Fewer VF calls with the same DMA count](figures/timeline-0-to-1.png)
+
+**Timeline 0 → 1.** Compare the two **PUSHQ** lanes. The AIV0 trace shows **40** VF events for MemBase and **24** for RegBase. Both variants keep four **MTE2** loads and four **MTE3** stores.
 
 ## 1 → 2 · Split a reduction into two independent accumulators
 
@@ -43,6 +49,10 @@ Open the named `.npu-rep` from the archive index before each step. The filename 
 
 *Report 2, after the split. Compare the independent updates at lines 49 and 51 with the single update in report 1.*
 
+![Timeline 1 → 2 · Shorter max VFs with the same number of calls](figures/timeline-1-to-2.png)
+
+**Timeline 1 → 2.** Compare **Max VF** in the top and bottom halves. Each shows eight calls on AIV0. The first call shrinks from about **117 ns to 81 ns**. The max lane groups both call sites for the max pass. **Source** above shows the accumulator change inside those calls.
+
 ## 2 → 3 · Process two rows per group of VF calls
 
 **Where to look.** In report `2_binary_fold`, use **Source** to find `asc_vf_call<VfReduceMax1RowBF>`. The three consecutive calls still consume one row even though DMA already brings in two. That mismatch suggests using the two independent accumulators for two different rows.
@@ -52,6 +62,10 @@ Open the named `.npu-rep` from the archive index before each step. The filename 
 *Report 2, before the change. Lines 182–184 pass the input, output and reduction buffer for a single row.*
 
 **What changed.** Each row keeps its own maximum and sum. Three VFs now cover a pair. VF executions halve from **96 to 48** with the same four input and four output transfers on AIV0. Kernel time falls from **6,131 to 5,478 clocks (−10.7%)**.
+
+![Timeline 2 → 3 · Fewer dispatches for the same four input transfers](figures/timeline-2-to-3.png)
+
+**Timeline 2 → 3.** The **MTE2** lanes still show four transfers. The **PUSHQ** lanes drop from **24 to 12** VF events on AIV0 as each group of three starts processing a pair of rows.
 
 ## 3 → 4 · Prefetch the next input tile
 
@@ -67,6 +81,10 @@ Open the named `.npu-rep` from the archive index before each step. The filename 
 
 *Report 4, after prefetch. Compare the MTE2 bars with the vector bursts and use the time labels to compare the two captures.*
 
+![Timeline 3 → 4 · Shorter MTE2 stall between groups of VF calls](figures/timeline-3-to-4.png)
+
+**Timeline 3 → 4.** Find the **MTE2 bubble** between the two groups of VF events. The profiler classifies it as a vector data stall while MTE2 is busy. Its duration drops from **241 ns to 127 ns** with prefetch.
+
 ## 4 → 5 · Try four-row DMA tiles
 
 **Where to look.** The screenshot of report `4_pipeline` above still shows four input and four output transfers on AIV0. With eight rows per block, combining the two-row loads and stores in pairs could reduce setup and synchronization events.
@@ -77,6 +95,10 @@ Open the named `.npu-rep` from the archive index before each step. The filename 
 
 *Report 5, after the tile change. Count the wide orange MTE2 and salmon MTE3 transfer bars. The narrow flag events are synchronization, separate from data moves.*
 
+![Timeline 4 → 5 · Fewer and longer DMA transfers with larger tiles](figures/timeline-4-to-5.png)
+
+**Timeline 4 → 5.** Compare **MTE2** and **MTE3** above and below. Each direction goes from **four 16 KiB transfers to two 32 KiB transfers** on AIV0. The **PUSHQ** count stays at 12 and the final output transfer ends later.
+
 ## 5 → 6 · Merge the three VF passes
 
 **Where to look.** In report `5_bigtile`, look up `asc_vf_call<VfReduceMax2Row>` in **Source**. The max, exp/sum and divide calls still occur separately for each pair, even with fewer DMA transfers. Their shared arguments suggest keeping the reductions in registers across the three passes.
@@ -86,6 +108,10 @@ Open the named `.npu-rep` from the archive index before each step. The filename 
 *Report 5, before merging. The three `asc_vf_call` sites are at lines 170–172.*
 
 **What changed.** Variant 6 combines the passes in one VF and recomputes the shifted exponentials at normalization to avoid a UB store/reload dependency. VF executions drop from **48 to 16**, but time rises from **5,731 to 5,774 clocks (+0.8%)**. Transfer counts and bytes stay the same.
+
+![Timeline 5 → 6 · Three passes per pair become one longer VF](figures/timeline-5-to-6.png)
+
+**Timeline 5 → 6.** Count **12 → 4** VF events on AIV0 in **PUSHQ**. The merged calls span longer intervals. The **MTE2** and **MTE3** lanes still have two moves each.
 
 ## 6 → 7 · Reuse the exponentials inside the merged VF
 
@@ -104,6 +130,10 @@ Open the named `.npu-rep` from the archive index before each step. The filename 
 ![Source in 7_merged_vf_direct, a memory barrier precedes the reload](figures/07-direct.png)
 
 *Report 7, after reuse. `LocalMemBar` is on line 73. The normalization loop at line 77 shows **3,632** in **Instructions Executed**, compared with **5,680** in report 6.*
+
+![Timeline 6 → 7 · Same four VFs, half as many vector exponentials](figures/timeline-6-to-7.png)
+
+**Timeline 6 → 7.** Compare **RV_VEXP** under each **PUSHQ** lane. The dispatch count stays at four, while **RV_VEXP** goes from **512 to 256** on AIV0. The bottom lane shows four **RV_SMEM_BAR** events for reuse in variant 7.
 
 ## Baseline and input scope
 
