@@ -39,6 +39,12 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 ![Compute load analysis in report 0, before RegBase fusion](figures/metrics-0-compute.png)
 
+**Memory topology → UB heatmap.** Open **Report statistics → Memory load analysis**, click **UB** and select **Core 0 · AIV0 UB**. The map changes from **515 to 513 of 2,048 cells**. Two 128-byte cells disappear, so the touched address footprint changes only slightly. Switch the diagram to **Number of requests** to see the larger change: **UB → Vec** falls from **7,245 to 5,450** and **Vec → UB** from **5,312 to 4,160**, with **16** requests on **L2 Cache → UB** in both reports. The counters support the original fusion hypothesis: the same external input needs fewer local requests.
+
+![Report 0, Memory topology and the 515-cell UB heatmap before fusion](figures/ub-heatmap-0.png)
+
+![Report 1, fewer UB requests with a 513-cell footprint after fusion](figures/ub-heatmap-1.png)
+
 ## 1 → 2 · Split a reduction into two independent accumulators
 
 **Where to look.** In report `1_vf_fused`, open **Source** and find the max loop. The same `maxReg` is read and written in every iteration. The sum loop uses the same pattern with `sumReg`. The code associated with the profile exposes a loop-carried dependency and suggests splitting the accumulation.
@@ -102,6 +108,8 @@ The paired **Timeline** screenshots show selected events from the archived core 
 **Compute load analysis → Vector 0.** In report 3, **MTE2 is active 53.45%** and **Vector 41.69%**. Both need a substantial share of the kernel window, so check whether their active intervals can overlap more. The Roofline tuples for the exp/sum and divide VFs are identical in reports 3 and 4. The gain comes with the prefetch schedule while these two VFs perform the same work at the same measured throughput.
 
 ![Compute load analysis in report 3 before prefetch](figures/metrics-3-compute.png)
+
+**UB footprint through variants 1–4.** Core 0 · AIV0 shows the same 513 address cells and the same per-cell counters in all four archived heatmaps. Over the same series the architecture diagram counts fewer total **UB → Vec** requests (**5,450 → 5,354 → 5,306 → 5,265**, summed over the Vector 0 and Vector 1 paths). The footprint stays stable through binary fold, processing two rows at once and prefetch. Use VF IPC and overlap to investigate the speedup at each step.
 
 ## 4 → 5 · Try four-row DMA tiles
 
