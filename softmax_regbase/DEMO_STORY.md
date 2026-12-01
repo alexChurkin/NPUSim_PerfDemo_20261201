@@ -138,6 +138,9 @@ The **Performance analysis** panel in report 4 still flags register pressure. Fo
 
 **UB footprint through variants 1–4.** Core 0 · AIV0 shows the same 513 address cells and the same per-cell counters in all four archived heatmaps. Over the same series the architecture diagram counts fewer total **UB → Vec** requests (**5,450 → 5,354 → 5,306 → 5,265**, summed over the Vector 0 and Vector 1 paths). The footprint stays stable through binary fold, processing two rows at once and prefetch. Use VF IPC and overlap to investigate the speedup at each step.
 
+<details>
+<summary>Experiments 5–7 · all slower than variant 4</summary>
+
 ## 4 → 5 · Try four-row DMA tiles
 
 **Where to look.** The screenshot of report `4_pipeline` above still shows four input and four output transfers on AIV0. With eight rows per block, combining the two-row loads and stores in pairs could reduce setup and synchronization events.
@@ -221,6 +224,8 @@ On the **UB heatmap**, report 5 has one touched cell starting at `0x20000` after
 ![Report 6 architecture diagram in Number of requests and the 128 KiB UB heatmap](figures/ub-heatmap-6.png)
 
 ![Report 7 architecture diagram with more Vec to UB requests and the same 128 KiB UB heatmap](figures/ub-heatmap-7.png)
+
+</details>
 
 ## Baseline and input scope
 
