@@ -71,11 +71,16 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 **Timeline 1 → 2.** Compare **Max VF** in the top and bottom halves. Each shows eight calls on AIV0. The first call shrinks from about **117 ns to 81 ns**. The max lane groups both call sites for the max pass. **Source** above shows the accumulator change inside those calls.
 
-**Roofline bottleneck analysis → hover the max VF point.** The point for `VfReduceMax` in report 1 is at **0.258 ops/byte** and **13.56 GFLOP/s**. The max reduction has room to improve at its existing data volume. Test whether splitting the dependent accumulator helps. In report 2, the max VF reaches **20.08 GFLOP/s** at **0.266 ops/byte** and still processes **256 KiB** in the Roofline model. The nearly unchanged horizontal position and higher throughput support speeding up the reduction at roughly the same intensity. The point alone does not identify a register dependency.
+<details>
+<summary>Additional measurement · Roofline for the max reduction</summary>
+
+Hover over the max VF point. From report 1 to report 2, the modeled data volume stays at **256 KiB** and arithmetic intensity moves from **0.258 to 0.266 ops/byte**. Throughput increases from **13.56 to 20.08 GFLOP/s**, corroborating the faster reduction seen in Timeline.
 
 ![Report 1 Roofline point for VfReduceMax](figures/metrics-1-roof.png)
 
 ![Report 2 Roofline point for VfReduceMax1RowBF](figures/metrics-2-roof.png)
+
+</details>
 
 ## 2 → 3 · Process two rows per group of VF calls
 
@@ -127,7 +132,7 @@ The **Performance analysis** panel in report 4 still flags register pressure. Fo
 
 **Timeline 3 → 4.** Find the **MTE2 bubble** between the two groups of VF events. The profiler classifies it as a vector data stall while MTE2 is busy. Its duration drops from **241 ns to 127 ns** with prefetch.
 
-**Compute load analysis → Vector 0.** In report 3, **MTE2 is active 53.45%** and **Vector 41.69%**. Both need a substantial share of the kernel window, so check whether their active intervals can overlap more. The Roofline tuples for the exp/sum and divide VFs are identical in reports 3 and 4. The gain comes with the prefetch schedule while these two VFs perform the same work at the same measured throughput.
+**Compute load analysis → Vector 0.** In report 3, **MTE2 is active 53.45%** and **Vector 41.69%**. Both need a substantial share of the kernel window, so check whether their active intervals can overlap more.
 
 ![Compute load analysis in report 3 before prefetch](figures/metrics-3-compute.png)
 
@@ -205,7 +210,7 @@ On the **UB heatmap**, report 5 has one touched cell starting at `0x20000` after
 
 **Timeline 6 → 7.** Compare **RV_VEXP** under each **PUSHQ** lane. The dispatch count stays at four, while **RV_VEXP** goes from **512 to 256** on AIV0. The bottom lane shows four **RV_SMEM_BAR** events for reuse in variant 7.
 
-**Roofline bottleneck analysis → hover the merged VF point.** Report 6 plots **0.445 ops/byte** and **62.29 GFLOP/s**. That rate includes recomputation. To test reuse, compare the profiler’s totals for this point and the point in report 7. The SIMD-UB model counts **466,944 → 335,872 FP operations** and **1.00 → 1.25 MiB** of processed bytes. The arithmetic intensity drops to **0.256 ops/byte** and the rate to **52.11 GFLOP/s**, while the kernel gets faster. The lower point reflects doing less arithmetic per result in exchange for more local memory traffic.
+**Verify the result in Roofline.** Hover over the merged VF point in reports 6 and 7. The SIMD-UB model counts **466,944 → 335,872 FP operations** and **1.00 → 1.25 MiB** of processed bytes. Arithmetic intensity falls from **0.445 to 0.256 ops/byte** and throughput from **62.29 to 52.11 GFLOP/s**. The kernel still speeds up because reusing exponentials cuts arithmetic at the cost of more local memory traffic.
 
 ![Report 6 Roofline point for recomputing exponentials](figures/metrics-6-roof.png)
 
