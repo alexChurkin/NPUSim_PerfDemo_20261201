@@ -35,6 +35,10 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 **Timeline 0 → 1.** Compare the two **PUSHQ** lanes. The AIV0 trace shows **40** VF events for MemBase and **24** for RegBase. Both variants keep four **MTE2** loads and four **MTE3** stores.
 
+**Compute load analysis → Vector 0.** Before fusion, Scalar is active **34.09%** of the time and Vector **30.54%**. That is a reason to inspect scalar handoffs inside a row. After fusion, Scalar falls to **12.93%** and Vector rises to **56.58%**, alongside the drop in kernel clocks. These percentages measure active time for each unit.
+
+![Compute load analysis in report 0, before RegBase fusion](figures/metrics-0-compute.png)
+
 ## 1 → 2 · Split a reduction into two independent accumulators
 
 **Where to look.** In report `1_vf_fused`, open **Source** and find the max loop. The same `maxReg` is read and written in every iteration. The sum loop uses the same pattern with `sumReg`. The code associated with the profile exposes a loop-carried dependency and suggests splitting the accumulation.
@@ -53,6 +57,12 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 **Timeline 1 → 2.** Compare **Max VF** in the top and bottom halves. Each shows eight calls on AIV0. The first call shrinks from about **117 ns to 81 ns**. The max lane groups both call sites for the max pass. **Source** above shows the accumulator change inside those calls.
 
+**Roofline bottleneck analysis → hover the max VF point.** The point for `VfReduceMax` in report 1 is at **0.258 ops/byte** and **13.56 GFLOP/s**. The max reduction has room to improve at its existing data volume. Test whether splitting the dependent accumulator helps. In report 2, the max VF reaches **20.08 GFLOP/s** at **0.266 ops/byte** and still processes **256 KiB** in the Roofline model. The nearly unchanged horizontal position and higher throughput support speeding up the reduction at roughly the same intensity. The point alone does not identify a register dependency.
+
+![Report 1 Roofline point for VfReduceMax](figures/metrics-1-roof.png)
+
+![Report 2 Roofline point for VfReduceMax1RowBF](figures/metrics-2-roof.png)
+
 ## 2 → 3 · Process two rows per group of VF calls
 
 **Where to look.** In report `2_binary_fold`, use **Source** to find `asc_vf_call<VfReduceMax1RowBF>`. The three consecutive calls still consume one row even though DMA already brings in two. That mismatch suggests using the two independent accumulators for two different rows.
@@ -66,6 +76,10 @@ The paired **Timeline** screenshots show selected events from the archived core 
 ![Timeline 2 → 3 · Fewer dispatches for the same four input transfers](figures/timeline-2-to-3.png)
 
 **Timeline 2 → 3.** The **MTE2** lanes still show four transfers. The **PUSHQ** lanes drop from **24 to 12** VF events on AIV0 as each group of three starts processing a pair of rows.
+
+**Instruction Details → VF IPC.** In report 2, the first max VF (PC `0x2a4`) shows **0.804 Exec IPC** and **0.327 Load/Store IPC**. The counters make SIMD issue rate a concrete metric to check when testing more independent work. The MTE2 parameters already show two bursts of 8 KiB, so try giving the VF independent work from the second row in the same tile. The first max VF in report 3 (PC `0x268`) reaches **0.988 Exec IPC** and **0.407 Load/Store IPC**. Both IPC readings are for the selected VF instances.
+
+![IPC fields for the first max VF in 2_binary_fold](figures/metrics-2-vf.png)
 
 ## 3 → 4 · Prefetch the next input tile
 
@@ -85,6 +99,10 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 **Timeline 3 → 4.** Find the **MTE2 bubble** between the two groups of VF events. The profiler classifies it as a vector data stall while MTE2 is busy. Its duration drops from **241 ns to 127 ns** with prefetch.
 
+**Compute load analysis → Vector 0.** In report 3, **MTE2 is active 53.45%** and **Vector 41.69%**. Both need a substantial share of the kernel window, so check whether their active intervals can overlap more. The Roofline tuples for the exp/sum and divide VFs are identical in reports 3 and 4. The gain comes with the prefetch schedule while these two VFs perform the same work at the same measured throughput.
+
+![Compute load analysis in report 3 before prefetch](figures/metrics-3-compute.png)
+
 ## 4 → 5 · Try four-row DMA tiles
 
 **Where to look.** The screenshot of report `4_pipeline` above still shows four input and four output transfers on AIV0. With eight rows per block, combining the two-row loads and stores in pairs could reduce setup and synchronization events.
@@ -99,6 +117,12 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 **Timeline 4 → 5.** Compare **MTE2** and **MTE3** above and below. Each direction goes from **four 16 KiB transfers to two 32 KiB transfers** on AIV0. The **PUSHQ** count stays at 12 and the final output transfer ends later.
 
+**Instruction Details → Parameter on an MTE2 copy.** In report 4, the selected `MOV_SRC_TO_DST_ALIGNv2` has `burst_number=2`, `burst_length_bytes=8192`, `processed_bytes=16384`. This suggests testing whether four rows can share one DMA request. Report 5 shows **4 × 8 KiB**, with the same stride. For the selected first copy, `memory_traffic_gb_sec` rises from **19.47 to 35.56 GB/s**. This per-instruction win coexists with the slower kernel and lower overlap.
+
+![Report 4 DMA instruction Details, two bursts and 16 KiB](figures/metrics-4-dma.png)
+
+![Report 5 DMA instruction Details, four bursts and 32 KiB](figures/metrics-5-dma.png)
+
 ## 5 → 6 · Merge the three VF passes
 
 **Where to look.** In report `5_bigtile`, look up `asc_vf_call<VfReduceMax2Row>` in **Source**. The max, exp/sum and divide calls still occur separately for each pair, even with fewer DMA transfers. Their shared arguments suggest keeping the reductions in registers across the three passes.
@@ -112,6 +136,12 @@ The paired **Timeline** screenshots show selected events from the archived core 
 ![Timeline 5 → 6 · Three passes per pair become one longer VF](figures/timeline-5-to-6.png)
 
 **Timeline 5 → 6.** Count **12 → 4** VF events on AIV0 in **PUSHQ**. The merged calls span longer intervals. The **MTE2** and **MTE3** lanes still have two moves each.
+
+**Memory load analysis → Number of requests.** In report 5 the **Vec → UB** edge shows **4,128** requests summed over the Vector 0 and Vector 1 paths. With reduced external DMA counts, this suggests testing the cost of the intermediate writes between the three VFs. Report 6 brings **Vec → UB** down to **3,072** requests, while the diagram still shows **8** requests on the **L2 Cache → UB** edge. The drop is real, while recomputing exponentials trades this local traffic for more arithmetic and kernel time still rises.
+
+![Report 5 Memory load analysis with Number of requests](figures/metrics-5-memory.png)
+
+![Report 6 Memory load analysis with Number of requests](figures/metrics-6-memory.png)
 
 ## 6 → 7 · Reuse the exponentials inside the merged VF
 
@@ -134,6 +164,12 @@ The paired **Timeline** screenshots show selected events from the archived core 
 ![Timeline 6 → 7 · Same four VFs, half as many vector exponentials](figures/timeline-6-to-7.png)
 
 **Timeline 6 → 7.** Compare **RV_VEXP** under each **PUSHQ** lane. The dispatch count stays at four, while **RV_VEXP** goes from **512 to 256** on AIV0. The bottom lane shows four **RV_SMEM_BAR** events for reuse in variant 7.
+
+**Roofline bottleneck analysis → hover the merged VF point.** Report 6 plots **0.445 ops/byte** and **62.29 GFLOP/s**. That rate includes recomputation. To test reuse, compare the profiler’s totals for this point and the point in report 7. The SIMD-UB model counts **466,944 → 335,872 FP operations** and **1.00 → 1.25 MiB** of processed bytes. The arithmetic intensity drops to **0.256 ops/byte** and the rate to **52.11 GFLOP/s**, while the kernel gets faster. The lower point reflects doing less arithmetic per result in exchange for more local memory traffic.
+
+![Report 6 Roofline point for recomputing exponentials](figures/metrics-6-roof.png)
+
+![Report 7 Roofline point for reusing exponentials](figures/metrics-7-roof.png)
 
 ## Baseline and input scope
 
