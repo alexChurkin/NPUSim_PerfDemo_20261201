@@ -41,7 +41,7 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 **Compute load analysis → Vector 0.** Before fusion, Scalar is active **34.09%** of the time and Vector **30.54%**. That is a reason to inspect scalar handoffs inside a row. After fusion, Scalar falls to **12.93%** and Vector rises to **56.58%**, alongside the drop in kernel clocks. These percentages measure active time for each unit.
 
-![Compute load analysis in report 0, before RegBase fusion](figures/metrics-0-compute.png)
+![Compute load analysis for Vector 0, with 0_membase on the left and 1_vf_fused on the right](figures/metrics-0-to-1-compute.png)
 
 **Memory topology → UB heatmap.** Open **Report statistics → Memory load analysis**, click **UB** and select **Core 0 · AIV0 UB**. The map changes from **515 to 513 of 2,048 cells**. Two 128-byte cells disappear, so the touched address footprint changes only slightly. Switch the diagram to **Number of requests** to see the larger change: **UB → Vec** falls from **7,245 to 5,450** and **Vec → UB** from **5,312 to 4,160**, with **16** requests on **L2 Cache → UB** in both reports. The counters support the original fusion hypothesis: the same external input needs fewer local requests.
 
