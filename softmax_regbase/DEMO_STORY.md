@@ -23,11 +23,11 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 ## 0 → 1 · Fuse MemBase operations into three RegBase passes
 
-**Where to look.** In report `0_membase`, open **Source** and search for `AscendC::ReduceMax(reduce`. The two reductions each have a vector-to-scalar wait and scalar read. Between them the code separately subtracts the maximum and computes the exponentials. Those boundaries point to a way to remove intermediate UB traffic and scalar handoffs.
+**Where to look.** In report `0_membase`, open **Source** and search for `AscendC::ReduceMax(reduce`. After each reduction, the scalar pipeline waits for the vector pipeline to finish writing the result before reading it from UB. Between them the code separately subtracts the maximum and computes the exponentials. Those boundaries point to a way to remove intermediate UB traffic and scalar handoffs.
 
 ![Source in 0_membase, the patched baseline](figures/00-membase.png)
 
-*Report 0, before the change. Follow the two `ReadReduction(reduce)` calls on lines 96 and 106 to the helper on lines 77–83.*
+*Report 0, before the change. The `ReadReduction(reduce)` calls on lines 96 and 106 use the helper on lines 77–83, where the scalar pipeline waits for the vector pipeline before reading the result.*
 
 **Performance analysis → send-channel backpressure.** In report 0, the PMU hint attributes **45.1% of optimal slots** to `send_stall` on core 0 / AIV0 and suggests reducing subcore communication. That directs attention to handoffs between separate MemBase operations. Fusion is the experiment suggested by those handoffs in Source and the volume of UB traffic. In report 1, the matched AIV0 PMU counter falls to **9.8%**. The baseline also flags **1.44%** VEC/MTE2 overlap, a lead for the scheduling experiment in step 3 → 4.
 
@@ -229,4 +229,4 @@ On the **UB heatmap**, report 5 has one touched cell starting at `0x20000` after
 
 ## Baseline and input scope
 
-The published baseline `0_membase` contains an explicit `V → S` wait before each scalar read of a vector reduction. The unpatched source produced NaNs and half the output failed comparison on this simulator. The patched run passed with absolute tolerance `1e-3`. The archive contains its logs and the sync detector's 128 findings.
+In the published baseline `0_membase`, the scalar pipeline waits for the vector pipeline to finish writing each reduction result before reading it from UB. The unpatched source produced NaNs and half the output failed comparison on this simulator. The patched run passed with absolute tolerance `1e-3`. The archive contains its logs and the sync detector's 128 findings.
