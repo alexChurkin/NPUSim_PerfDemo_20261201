@@ -29,9 +29,9 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 *Report 0, before the change. The `ReadReduction(reduce)` calls on lines 96 and 106 use the helper on lines 77–83, where the scalar pipeline waits for the vector pipeline before reading the result.*
 
-**Performance analysis → send-channel backpressure.** In report 0, the PMU hint attributes **45.1% of optimal slots** to `send_stall` on core 0 / AIV0 and suggests reducing subcore communication. That directs attention to handoffs between separate MemBase operations. Fusion is the experiment suggested by those handoffs in Source and the volume of UB traffic. In report 1, the matched AIV0 PMU counter falls to **9.8%**. The baseline also flags **1.44%** VEC/MTE2 overlap, a lead for the scheduling experiment in step 3 → 4.
+**Performance analysis → send-channel backpressure.** In report 0, the PMU hint attributes **45.1% of optimal slots** to `send_stall` on core 0 / AIV0 and suggests reducing subcore communication. That directs attention to handoffs between separate MemBase operations. Fusion is the experiment suggested by those handoffs in Source and the volume of UB traffic. In report 1, the matched AIV0 PMU counter falls to **9.8%**.
 
-![Report 0 Performance analysis, send-channel backpressure and low overlap](figures/hints-0-performance.png)
+![Report 0 Performance analysis with send_stall 45.1% highlighted](figures/hints-0-performance.png)
 
 **What changed.** Three explicit RegBase VFs handle max, exponentials plus sum, and normalization. DMA still transfers two rows at a time. Kernel time falls from **13,253 to 6,942 clocks (−47.6%)**, with **160 → 96** VF executions.
 
