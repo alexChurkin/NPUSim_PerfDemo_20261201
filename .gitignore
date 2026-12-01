@@ -3,3 +3,7 @@ NPUSim_Prof_Live_Demo/
 .tools/
 .demo-extract.*/
 __pycache__/
+
+softmax_regbase/work/
+softmax_regbase/Softmax_RegBase_Reports/
+rms_norm_quant/work/

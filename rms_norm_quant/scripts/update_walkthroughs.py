@@ -10,7 +10,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 ROOT = Path(os.environ.get('DEMO_ROOT', REPO / 'NPUSim_Prof_Live_Demo')).resolve()
 DOWNLOAD_URL = ('https://media.githubusercontent.com/media/alexChurkin/'
-                'NPUSim_PerfDemo_20261105/main/NPUSim_Prof_Live_Demo.tar.gz')
+                'NPUSim_PerfDemo_20261105/main/rms_norm_quant/NPUSim_Prof_Live_Demo.tar.gz')
 
 
 def event_counts(item):

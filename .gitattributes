@@ -1,1 +1,2 @@
-NPUSim_Prof_Live_Demo.tar.gz filter=lfs diff=lfs merge=lfs -text
+rms_norm_quant/NPUSim_Prof_Live_Demo.tar.gz filter=lfs diff=lfs merge=lfs -text
+softmax_regbase/Softmax_RegBase_Reports.tar.gz filter=lfs diff=lfs merge=lfs -text
