@@ -123,6 +123,14 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 ![Report 5 DMA instruction Details, four bursts and 32 KiB](figures/metrics-5-dma.png)
 
+**Memory topology → UB heatmap.** In **Report statistics → Memory load analysis**, click **UB** in the AIV part of the diagram. Keep **Core 0 · AIV0 UB** in the **View** selector. The diagram shows the traffic path from GM through L2 and MTE2 into UB, then between UB and SIMD and back through MTE3. It displays bandwidth per operator on the left. The map on the right shows which 128-byte address cells the recording touched.
+
+Report 4 touches **513 of 2,048 cells** (about **64.13 KiB**). Report 5 touches **1,025 cells** (about **128.13 KiB**). Doubling the tile increases the touched range of the two input and two output buffers from 64 to 128 KiB, plus one cell for the reduction scalars in both variants. **Used** is the address footprint over the recording. The diagram’s **L2 Cache → UB** bandwidth per operator falls from **38.49 to 35.15 GB/s** even though the selected larger copy is faster per byte. The DMA schedule above shows where the variant loses overlap.
+
+![Report 4 architecture diagram and UB heatmap showing 64.13 KiB used](figures/ub-heatmap-4.png)
+
+![Report 5 architecture diagram and UB heatmap showing 128.13 KiB used](figures/ub-heatmap-5.png)
+
 ## 5 → 6 · Merge the three VF passes
 
 **Where to look.** In report `5_bigtile`, look up `asc_vf_call<VfReduceMax2Row>` in **Source**. The max, exp/sum and divide calls still occur separately for each pair, even with fewer DMA transfers. Their shared arguments suggest keeping the reductions in registers across the three passes.
@@ -142,6 +150,8 @@ The paired **Timeline** screenshots show selected events from the archived core 
 ![Report 5 Memory load analysis with Number of requests](figures/metrics-5-memory.png)
 
 ![Report 6 Memory load analysis with Number of requests](figures/metrics-6-memory.png)
+
+On the **UB heatmap**, report 5 has one touched cell starting at `0x20000` after the four tile buffers. Report 6 drops this cell when the merged VF keeps the reduction scalars in registers. The remaining buffer footprint is **1,024 cells (128 KiB)**. The diagrams in the next step show the request counts for these same buffers.
 
 ## 6 → 7 · Reuse the exponentials inside the merged VF
 
@@ -170,6 +180,12 @@ The paired **Timeline** screenshots show selected events from the archived core 
 ![Report 6 Roofline point for recomputing exponentials](figures/metrics-6-roof.png)
 
 ![Report 7 Roofline point for reusing exponentials](figures/metrics-7-roof.png)
+
+**Same UB footprint, different traffic.** Both heatmaps show **1,024 of 2,048 used cells** on Core 0 · AIV0. With **Number of requests** selected, the architecture diagram shows **Vec → UB** rising from **3,072 to 4,096**, while **L2 Cache → UB** stays at **8**. The map shows where memory was touched and the arrows show how often the paths were used. The recorded cell counters confirm the extra writes in the output region. For example, the cell starting at `0x10000` goes from **32 to 64 write addresses** as variant 7 stores and reloads the exponentials in the existing output buffers.
+
+![Report 6 architecture diagram in Number of requests and the 128 KiB UB heatmap](figures/ub-heatmap-6.png)
+
+![Report 7 architecture diagram with more Vec to UB requests and the same 128 KiB UB heatmap](figures/ub-heatmap-7.png)
 
 ## Baseline and input scope
 
