@@ -29,6 +29,10 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 *Report 0, before the change. Follow the two `ReadReduction(reduce)` calls on lines 96 and 106 to the helper on lines 77–83.*
 
+**Performance analysis → send-channel backpressure.** In report 0, the PMU hint attributes **45.1% of optimal slots** to `send_stall` on core 0 / AIV0 and suggests reducing subcore communication. That directs attention to handoffs between separate MemBase operations. Fusion is the experiment suggested by those handoffs in Source and the volume of UB traffic. In report 1, the matched AIV0 PMU counter falls to **9.8%**. The baseline also flags **1.44%** VEC/MTE2 overlap, a lead for the scheduling experiment in step 3 → 4.
+
+![Report 0 Performance analysis, send-channel backpressure and low overlap](figures/hints-0-performance.png)
+
 **What changed.** Three explicit RegBase VFs handle max, exponentials plus sum, and normalization. DMA still transfers two rows at a time. Kernel time falls from **13,253 to 6,942 clocks (−47.6%)**, with **160 → 96** VF executions.
 
 ![Timeline 0 → 1 · Fewer VF calls with the same DMA count](figures/timeline-0-to-1.png)
@@ -52,6 +56,10 @@ The paired **Timeline** screenshots show selected events from the archived core 
 ![Source in 1_vf_fused, the single max accumulator](figures/01-regbase-vf.png)
 
 *Report 1, before the change. The loop at line 42 has counters in **Instructions Executed** and **Instruction Ticks**. The update on line 45 reads and writes `maxReg`.*
+
+**Performance analysis → unroll the vector loop.** In report 1, `vloop_iteration_change_stall` on core 0 / AIV0 accounts for **36.4% of optimal slots**. The hint recommends doing more work per iteration. Binary fold processes two chunks per iteration in the max and sum loops, using independent accumulators. The matching PMU counter drops to **15.7%**. The hint points to unrolling, while the accumulator split follows from the dependence visible in Source.
+
+![Report 1 Performance analysis, vector loop iteration switch overhead](figures/hints-1-performance.png)
 
 **What changed.** Binary fold accumulates even and odd chunks separately, then combines them before horizontal reduction. Kernel time falls from **6,942 to 6,131 clocks (−11.7%)**. Both reports record **96** VF executions and the same DMA counts. Aggregate stall percentages mix multiple VFs and cannot isolate the effect of this dependency.
 
@@ -77,6 +85,10 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 *Report 2, before the change. Lines 182–184 pass the input, output and reduction buffer for a single row.*
 
+**Performance analysis → improve instruction fetch efficiency.** In report 2, the core 0 / AIV1 hint highlights `fetch_bandwidth` at **42.3% of optimal slots** and recommends improving code density. Since each VF group still handles one row, try processing two rows per group to amortize control and instruction fetch. On the same AIV1 in report 3, `fetch_bandwidth` falls to **24.1%**, while `phy_vreg_stall` rises from **14.1% to 36.4%**. The kernel gains time even as the additional live registers put more pressure on the vector backend.
+
+![Report 2 Performance analysis, instruction fetch bandwidth hint](figures/hints-2-performance.png)
+
 **What changed.** Each row keeps its own maximum and sum. Three VFs now cover a pair. VF executions halve from **96 to 48** with the same four input and four output transfers on AIV0. Kernel time falls from **6,131 to 5,478 clocks (−10.7%)**.
 
 ![Timeline 2 → 3 · Fewer dispatches for the same four input transfers](figures/timeline-2-to-3.png)
@@ -95,11 +107,21 @@ The paired **Timeline** screenshots show selected events from the archived core 
 
 *Report 3, before prefetch. Read the horizontal positions of MTE2 and RVECEX against the same time ruler.*
 
+**BUBBLE Details → overlap DMA and vector work.** Select the **MTE2 bubble** in the report 3 trace. The event flags `d_mte2_implicit`, records MTE2 busy throughout the gap, and recommends double buffering to overlap MTE2 with VEC. Variant 3 already has alternating input buffers. Variant 4 uses them to move the next copy ahead of current computation. The matched bubble shrinks from **240.6 to 127.3 ns**.
+
+![Report 3 Details for the MTE2 bubble and its double-buffering hint](figures/hints-3-bubble.png)
+
+In report 3, click the bubble for scheduling advice. Its whole-report panel focuses on VF PMU findings.
+
 **What changed.** Variant 4 loads the first tile before the loop and submits the next load into the alternate buffer before computing the current tile. On the same lanes in report `4_pipeline`, useful overlap rises from **29.66% to 33.01%**. DMA traffic is unchanged and time falls from **5,478 to 5,233 clocks (−4.5%)**.
 
 ![AIV0 DMA and vector timing in 4_pipeline](figures/04-prefetch.png)
 
 *Report 4, after prefetch. Compare the MTE2 bars with the vector bursts and use the time labels to compare the two captures.*
+
+The **Performance analysis** panel in report 4 still flags register pressure. For core 0 / AIV0, `phy_vreg_stall` is nearly unchanged at **36.2% → 36.4%** across reports 3 and 4. The bubble explains where the schedule gains time, and the PMU hint shows a cost that remains.
+
+![Report 4 Performance analysis, register pressure after prefetch](figures/hints-4-performance.png)
 
 ![Timeline 3 → 4 · Shorter MTE2 stall between groups of VF calls](figures/timeline-3-to-4.png)
 
