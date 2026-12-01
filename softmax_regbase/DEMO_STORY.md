@@ -2,7 +2,7 @@
 
 [Русский сценарий](DEMO_STORY_RU.md) · [Setup and reports](README.md) · [Open the profiling viewer](https://profiling-report.vercel.app/?locale=en)
 
-Softmax subtracts the row maximum, exponentiates the shifted values and divides by their sum. The demo follows all eight implementations on the same FP32 input, `32 × 2048`. Each of four AIV blocks processes eight rows. The timing comparisons below use simulated kernel clocks.
+Softmax subtracts the row maximum, exponentiates the shifted values and divides by their sum. The demo follows all eight implementations on the same FP32 input, `32 × 2048`. The upstream sample uses `256 × 2048` and 32 AIV blocks. For the memory-limited recording I reduced the row count to 32 to collect instruction traces and PMU data across eight variants. This keeps the original row width and eight rows of work per AIV block while reducing the grid to four blocks. Peak process-tree RSS was 5,388–5,402 MiB. The ranking below applies to this four-block run. The original 32-block shape was not measured.
 
 December 1, 2026, CANN `20261125000323343` and NPUSim `7cac6a5`. All eight reference checks passed. In this recording, `4_pipeline` is fastest at **5,233 clocks**.
 
@@ -17,72 +17,94 @@ December 1, 2026, CANN `20261125000323343` and NPUSim `7cac6a5`. All eight refer
 | `6_merged_vf` | 5,774 | +0.8% | 16 | 2 / 2 | 13.13% |
 | `7_merged_vf_direct` | 5,353 | -7.3% | 16 | 2 / 2 | 15.21% |
 
-Open the report in the viewer, choose **Timeline**, and compare the same AIV0 MTE2, PUSHQ and MTE3 lanes. Use **Report statistics → Performance analysis** for hints. DMA counts and bytes in this story are for core 0 / AIV0. VF totals span four AIVs.
+Open the named `.npu-rep` from the archive index before each step. The filename at the top right of every screenshot identifies the open report. **Source** shows executed code and its instruction counters. **Timeline** shows when work ran on each pipeline. DMA and overlap figures below refer to core 0 / AIV0. VF totals count all four AIV blocks. The clock deltas compare adjacent recordings.
 
-## 0 → 1 — from MemBase operators to three RegBase passes
+## 0 → 1 · Fuse MemBase operations into three RegBase passes
 
-The baseline calls the MemBase vector APIs for maximum, subtraction, exponentiation, sum and scaling. It materializes intermediate values in UB and reads the maximum and denominator from scalar code. The RegBase version uses three explicit VFs per row. The first computes the maximum, the second writes exponentials and computes the sum, and the third loads the sum and normalizes. Inspect PUSHQ and the vector lanes alongside the identical two-row DMA tiles.
+**Where to look.** In report `0_membase`, open **Source** and search for `AscendC::ReduceMax(reduce`. The two reductions each have a vector-to-scalar wait and scalar read. Between them the code separately subtracts the maximum and computes the exponentials. Those boundaries point to a way to remove intermediate UB traffic and scalar handoffs.
 
-![RegBase timeline from case 1](figures/01-regbase-vf.png)
+![Source in 0_membase, the patched baseline](figures/00-membase.png)
 
-**Measured.** 13,253 → 6,942 clocks (-47.6%).
+*Report 0, before the change. Follow the two `ReadReduction(reduce)` calls on lines 96 and 106 to the helper on lines 77–83.*
 
-![Baseline timeline](figures/00-membase.png)
+**What changed.** Three explicit RegBase VFs handle max, exponentials plus sum, and normalization. DMA still transfers two rows at a time. Kernel time falls from **13,253 to 6,942 clocks (−47.6%)**, with **160 → 96** VF executions.
 
-## 1 → 2 — split one row into independent reduction chains
+## 1 → 2 · Split a reduction into two independent accumulators
 
-Binary fold puts alternating chunks of the same row into separate accumulators, then merges them before the horizontal reduction. This shortens the accumulator dependence chain for max and sum. Each row still uses three VF calls and the DMA tile still spans two rows. Compare vector execution and PMU stalls with the same DMA schedule.
+**Where to look.** In report `1_vf_fused`, open **Source** and find the max loop. The same `maxReg` is read and written in every iteration. The sum loop uses the same pattern with `sumReg`. The code associated with the profile exposes a loop-carried dependency and suggests splitting the accumulation.
 
-**Measured.** 6,942 → 6,131 clocks (-11.7%). Across all four AIVs, VF dispatches changed from **96 to 96**.
+![Source in 1_vf_fused, the single max accumulator](figures/01-regbase-vf.png)
 
-![Binary-fold timeline and hints](figures/02-binary-fold.png)
+*Report 1, before the change. The loop at line 42 has counters in **Instructions Executed** and **Instruction Ticks**. The update on line 45 reads and writes `maxReg`.*
 
-## 2 → 3 — work on two different rows at once
+**What changed.** Binary fold accumulates even and odd chunks separately, then combines them before horizontal reduction. Kernel time falls from **6,942 to 6,131 clocks (−11.7%)**. Both reports record **96** VF executions and the same DMA counts. Aggregate stall percentages mix multiple VFs and cannot isolate the effect of this dependency.
 
-The two independent chains now represent separate rows. Each row gets its own max and sum, and the three VF calls cover the pair. Compare the number of VF dispatches in PUSHQ and verify that the number of MTE2 and MTE3 transfers stays fixed.
+![Source in 2_binary_fold, separate even and odd accumulators](figures/02-accumulators.png)
 
-**Measured.** 6,131 → 5,478 clocks (-10.7%). Across all four AIVs, VF dispatches changed from **96 to 48**.
+*Report 2, after the split. Compare the independent updates at lines 49 and 51 with the single update in report 1.*
 
-![Two-row VF grouping](figures/03-multi-row.png)
+## 2 → 3 · Process two rows per group of VF calls
 
-## 3 → 4 — prefetch the next two-row tile
+**Where to look.** In report `2_binary_fold`, use **Source** to find `asc_vf_call<VfReduceMax1RowBF>`. The three consecutive calls still consume one row even though DMA already brings in two. That mismatch suggests using the two independent accumulators for two different rows.
 
-Case 4 loads the first tile before the loop. Each iteration submits the next tile to the alternate X buffer before computing the current tile. Use the overlap metric and the MTE2 / vector tracks to see whether the earlier submission creates useful overlap. The grid and bytes moved stay the same.
+![Source in 2_binary_fold, three calls consume one row](figures/02-binary-fold.png)
 
-**Measured.** 5,478 → 5,233 clocks (-4.5%). AIV0 MTE2–vector overlap changed from **29.66% to 33.01%**.
+*Report 2, before the change. Lines 182–184 pass the input, output and reduction buffer for a single row.*
 
-![Prefetch timeline](figures/04-prefetch.png)
+**What changed.** Each row keeps its own maximum and sum. Three VFs now cover a pair. VF executions halve from **96 to 48** with the same four input and four output transfers on AIV0. Kernel time falls from **6,131 to 5,478 clocks (−10.7%)**.
 
-## 4 → 5 — return to the case 3 schedule with four rows per DMA tile
+## 3 → 4 · Prefetch the next input tile
 
-Case 5 returns to the non-prefetch loop, doubles the input and output tile from two rows to four, and broadcasts normalization scalars with register operations. The two-row VF grouping remains. On the same AIV, compare **four to two** MTE2 and MTE3 transfers and **64 KiB** in each direction across both cases. The change combines tile sizing with the switch away from the case 4 prefetch experiment.
+**Where to look.** Open report `3_multi_row` in **Timeline**. Compare orange `AIV0_MTE2` events with the teal `AIV0_RVECEX` bursts below. The first large input transfers precede the vector work, and later transfers overlap only part of it. Earlier submission is worth trying because the kernel already has alternate input buffers.
 
-**Measured.** 5,233 → 5,731 clocks (+9.5%). Overlap fell from **33.01% to 16.30%**, and kernel time increased with fewer transfers. The same case 5 also takes 4.6% more clocks than case 3. Across all four AIVs, VF dispatches changed from **48 to 48**.
+![AIV0 DMA and vector timing in 3_multi_row](figures/03-multi-row.png)
 
-![Four-row DMA tiles](figures/05-bigtile.png)
+*Report 3, before prefetch. Read the horizontal positions of MTE2 and RVECEX against the same time ruler.*
 
-## 5 → 6 — combine three calls and recompute exponentials
+**What changed.** Variant 4 loads the first tile before the loop and submits the next load into the alternate buffer before computing the current tile. On the same lanes in report `4_pipeline`, useful overlap rises from **29.66% to 33.01%**. DMA traffic is unchanged and time falls from **5,478 to 5,233 clocks (−4.5%)**.
 
-The new two-row VF keeps both reductions in registers and replaces three `asc_vf_call` calls with one. To avoid a store-to-load dependency inside that call, it recomputes the shifted exponentials during normalization. Compare VF dispatches and total clocks. The same bytes move through DMA.
+![AIV0 DMA and vector timing in 4_pipeline](figures/04-prefetch.png)
 
-**Measured.** 5,731 → 5,774 clocks (+0.8%). Across all four AIVs, VF dispatches changed from **48 to 16**.
+*Report 4, after prefetch. Compare the MTE2 bars with the vector bursts and use the time labels to compare the two captures.*
 
-## 6 → 7 — call the merged VF directly and reload exponentials
+## 4 → 5 · Try four-row DMA tiles
 
-The caller now invokes the merged VF directly. It stores exponentials to UB and uses `LocalMemBar<VEC_STORE, VEC_LOAD>` before reloading them for normalization. This replaces recomputation with a synchronized store/reload. Check the kernel clocks and MTE2–vector overlap together.
+**Where to look.** The screenshot of report `4_pipeline` above still shows four input and four output transfers on AIV0. With eight rows per block, combining the two-row loads and stores in pairs could reduce setup and synchronization events.
 
-**Measured.** 5,774 → 5,353 clocks (-7.3%). Across all four AIVs, VF dispatches changed from **16 to 16**.
+**What changed.** Variant 5 doubles the tile from two rows to four, broadcasts normalization scalars with register operations and returns to a loop without prefetch. VF still works on two rows. In report `5_bigtile`, the Timeline shows **two** transfers in each direction, moving the same **64 KiB** each way. AIV0 overlap falls from **33.01% to 16.30%**, and time rises from **5,233 to 5,731 clocks (+9.5%)**. It is also **4.6% slower** than non-prefetch variant 3. This experiment changes both tile size and scheduling.
 
-![Direct merged VF](figures/07-direct.png)
+![AIV0 DMA and vector timing in 5_bigtile](figures/05-bigtile.png)
 
-## Verification and coverage
+*Report 5, after the tile change. Count the wide orange MTE2 and salmon MTE3 transfer bars. The narrow flag events are synchronization, separate from data moves.*
 
-The original MemBase produced NaNs in this simulator. Half the output failed comparison.
-Case 0 was recorded after adding a `V → S` wait before scalar reads of the
-vector reductions. The absolute tolerance stayed at `1e-3`. The sync
-detector reports 128 findings for the patched MemBase. The archive retains
-the console and detector logs.
+## 5 → 6 · Merge the three VF passes
 
-The reports include per-address SIMD sampling, Roofline and Speed of Light.
-UB Bank Conflicts contains zero rows. The transitions above use DMA, VF
-dispatches, overlap and kernel clocks as their primary checks.
+**Where to look.** In report `5_bigtile`, look up `asc_vf_call<VfReduceMax2Row>` in **Source**. The max, exp/sum and divide calls still occur separately for each pair, even with fewer DMA transfers. Their shared arguments suggest keeping the reductions in registers across the three passes.
+
+![Source in 5_bigtile, three VF calls per row pair](figures/05-vf-calls.png)
+
+*Report 5, before merging. The three `asc_vf_call` sites are at lines 170–172.*
+
+**What changed.** Variant 6 combines the passes in one VF and recomputes the shifted exponentials at normalization to avoid a UB store/reload dependency. VF executions drop from **48 to 16**, but time rises from **5,731 to 5,774 clocks (+0.8%)**. Transfer counts and bytes stay the same.
+
+## 6 → 7 · Reuse the exponentials inside the merged VF
+
+**Where to look.** Use **Source** in report `6_merged_vf` and find `uint32_t n3 = n`. The exp/sum loop above already computed the exponentials. The normalization loop below reads the inputs again and repeats subtract and exp for both rows. **Report statistics → Performance analysis** adds context: VF PMU flags register pressure, and the low-overlap hint reports **13.13%** on AIV0. The repeated computation in **Source** is the specific opportunity explored in variant 7.
+
+![Source in 6_merged_vf, exponentials are computed twice](figures/06-recompute.png)
+
+*Report 6, before reuse. Compare the `Exp` calls on lines 63–64 and 80–81. The normalization loop starts at line 74 and shows **5,680** in **Instructions Executed**.*
+
+![Performance analysis in 6_merged_vf, overlap and PMU hints](figures/06-hints.png)
+
+*Report 6, before reuse. The low-overlap row shows `0.1313` for AIV0. The small-grid hint counts two physical core IDs with two active AIVs each. The UB store/reload change is a separate experiment guided by the Source view.*
+
+**What changed.** Variant 7 calls the merged VF directly, saves exponentials to UB and reloads them after `LocalMemBar<VEC_STORE, VEC_LOAD>`. Compare the two loops in report `7_merged_vf_direct`. VF executions stay at **16** and time falls from **5,774 to 5,353 clocks (−7.3%)**. Direct invocation and reuse change together. Variant 4 still leads this recording at **5,233 clocks**.
+
+![Source in 7_merged_vf_direct, a memory barrier precedes the reload](figures/07-direct.png)
+
+*Report 7, after reuse. `LocalMemBar` is on line 73. The normalization loop at line 77 shows **3,632** in **Instructions Executed**, compared with **5,680** in report 6.*
+
+## Baseline and input scope
+
+The published baseline `0_membase` contains an explicit `V → S` wait before each scalar read of a vector reduction. The unpatched source produced NaNs and half the output failed comparison on this simulator. The patched run passed with absolute tolerance `1e-3`. The archive contains its logs and the sync detector's 128 findings.
