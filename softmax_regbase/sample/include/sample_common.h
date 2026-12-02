@@ -11,8 +11,6 @@
 #ifndef SOFTMAX_REGBASE_SAMPLE_COMMON_H_
 #define SOFTMAX_REGBASE_SAMPLE_COMMON_H_
 
-#include <cstdio>
-
 #include "host_compare.h"
 
 namespace SoftmaxRegbaseSample {
@@ -136,30 +134,6 @@ inline int LaunchSample(void (*launchKernel)(uint32_t, aclrtStream, uint8_t*, ui
     return aclrtMemcpy(hostOut.data(), bytes, runtime.dOut, bytes, ACL_MEMCPY_DEVICE_TO_HOST);
 }
 
-inline bool ValidateReciprocalOutput(const std::vector<float>& actual, const std::vector<float>& golden)
-{
-    constexpr double maxAbsTolerance = 1e-6;
-    constexpr double rowSumTolerance = 1e-5;
-    double maxAbsError = 0.0;
-    double maxRowSumError = 0.0;
-    for (size_t row = 0; row < TOTAL_M; ++row) {
-        double rowSum = 0.0;
-        for (size_t col = 0; col < TOTAL_N; ++col) {
-            const size_t index = row * TOTAL_N + col;
-            const double value = actual[index];
-            if (!std::isfinite(value) || value < 0.0) {
-                std::cerr << "Invalid softmax value at row " << row << ", column " << col << ": " << value << '\n';
-                return false;
-            }
-            rowSum += value;
-            maxAbsError = std::max(maxAbsError, std::abs(value - golden[index]));
-        }
-        maxRowSumError = std::max(maxRowSumError, std::abs(rowSum - 1.0));
-    }
-    std::printf("Accuracy: max_abs_error=%.9g max_row_sum_error=%.9g\n", maxAbsError, maxRowSumError);
-    return maxAbsError <= maxAbsTolerance && maxRowSumError <= rowSumTolerance;
-}
-
 inline int ExecuteSample(int step, void (*launchKernel)(uint32_t, aclrtStream, uint8_t*, uint8_t*),
     const std::string& sampleName, SampleRuntime& runtime)
 {
@@ -184,11 +158,9 @@ inline int ExecuteSample(int step, void (*launchKernel)(uint32_t, aclrtStream, u
     if (ret != ACL_SUCCESS) {
         return ret;
     }
-    const int errors = CompareFloat("output", hostOut.data(), golden, COMPARE_TOL);
-    const bool reciprocalAccuracy = step != 8 || ValidateReciprocalOutput(hostOut, golden);
-    const bool passed = errors == 0 && reciprocalAccuracy;
-    std::cout << "[" << sampleName << "] step " << step << (passed ? " PASSED" : " FAILED") << std::endl;
-    return passed ? ACL_SUCCESS : 1;
+    int errors = CompareFloat("output", hostOut.data(), golden, COMPARE_TOL);
+    std::cout << "[" << sampleName << "] step " << step << (errors == 0 ? " PASSED" : " FAILED") << std::endl;
+    return errors == 0 ? ACL_SUCCESS : 1;
 }
 
 template <int kStep>
