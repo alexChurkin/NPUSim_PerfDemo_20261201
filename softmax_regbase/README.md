@@ -4,21 +4,34 @@
 
 Extract the archive and open `Softmax_RegBase_Reports/RESULTS.html`. It links to eight local `.npu-rep` files. Open any of them in the [viewer](https://profiling-report.vercel.app/?locale=en). The archive also contains the bilingual walkthroughs, screenshots, source snapshot, SQLite recordings and logs.
 
-## Build and record
+## Standalone build
 
-The demo uses CANN **9.3.0**, build **20261125000323343**, NPUSim **`7cac6a5`** and updated `cann-samples` **`a1f8eedd`**. Requires Bash, Git, `patch`, a C compiler, Python 3, NumPy and the Ascend950 timing simulator.
+The FP32 sample for variants 0–4 lives in `softmax_regbase/sample/`. It includes the host harness, NumPy reference generator, and CANN Samples license. The code is based on `cann-samples` **`a1f8eedd`**, with the `32 × 2048` shape and the baseline synchronization fix used in the published measurements.
 
-From the repository root:
+From the repository root, build with the installed CANN toolkit:
 
 ```bash
 export CANN_SETENV=/path/to/cann-9.3.0/set_env.sh
-export CANN_SAMPLES_DIR=/path/to/cann-samples
-export SIMULATOR_DIR=/path/to/npu-simulator
-bash softmax_regbase/run.sh              # all eight variants
-bash softmax_regbase/run.sh 3 4 5        # selected variants
+bash softmax_regbase/sample/build.sh       # build variants 0–4
+bash softmax_regbase/sample/build.sh 4     # build just the pipeline variant
 ```
 
-The runner copies the source into an isolated work directory and builds each kernel with Bisheng `-O3 -g`. SIMD VF fusion is disabled for case 0 and enabled for cases 1–7, as in the upstream build. Each variant compares the output against the NumPy reference with absolute tolerance `1e-3`. GPU/NPU hardware is unnecessary. The published recordings use FP32 `32 × 2048`, with four AIV blocks of eight rows. The runner reduces the grid from the upstream 32 blocks to four to keep instruction-level profiling within the memory budget. The row width and eight rows per block are the same in both shapes. The performance results cover the four-block run.
+Bisheng builds for `dav-3510` with `-O3 -g`, with SIMD VF fusion off for case 0 and on for the other cases. Each executable and its `gen_data.py` are written together under `softmax_regbase/work/build/<variant>/`. Set `BUILD_DIR` to choose another output directory. NumPy is needed when running the binaries for the reference check.
+
+## Record with NPUSim
+
+The published recordings used CANN **9.3.0**, build **20261125000323343**, and NPUSim **`7cac6a5`**. Recording also requires Git, a C compiler, Python 3, NumPy, and NPUSim with the Ascend950 timing simulator.
+
+```bash
+export CANN_SETENV=/path/to/cann-9.3.0/set_env.sh
+export SIMULATOR_DIR=/path/to/npu-simulator
+bash softmax_regbase/run.sh                # record variants 0–4
+bash softmax_regbase/run.sh 4              # record just the pipeline variant
+```
+
+For experiments 5–7, set `CANN_SAMPLES_DIR` to a checkout containing the revision pinned in `softmax_regbase/sample/upstream-commit.txt` and call `bash softmax_regbase/run.sh 5 6 7`. With that variable set, a run without case numbers records all eight cases.
+
+The runner builds from an isolated snapshot using the same build script. Each variant compares the output against the NumPy reference with absolute tolerance `1e-3`. Simulation requires no NPU hardware. The input is FP32 `32 × 2048` and uses four AIV blocks of eight rows. The upstream sample uses the same width and rows per block across 32 blocks. The published performance results cover the four-block run.
 
 On this simulator, the original MemBase case produced NaNs and failed comparison on half the output. In case 0, the scalar pipeline explicitly waits for the vector pipeline to finish writing each reduction result before reading it from UB. The patched case passes the same comparison. [Baseline synchronization patch](membase-scalar-sync.patch)
 
