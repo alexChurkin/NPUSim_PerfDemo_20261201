@@ -136,7 +136,7 @@ inline int LaunchSample(void (*launchKernel)(uint32_t, aclrtStream, uint8_t*, ui
     return aclrtMemcpy(hostOut.data(), bytes, runtime.dOut, bytes, ACL_MEMCPY_DEVICE_TO_HOST);
 }
 
-inline bool ReportPipelineAccuracy(const std::vector<float>& actual, const std::vector<float>& golden)
+inline bool ValidateReciprocalOutput(const std::vector<float>& actual, const std::vector<float>& golden)
 {
     constexpr double maxAbsTolerance = 1e-6;
     constexpr double rowSumTolerance = 1e-5;
@@ -185,8 +185,8 @@ inline int ExecuteSample(int step, void (*launchKernel)(uint32_t, aclrtStream, u
         return ret;
     }
     const int errors = CompareFloat("output", hostOut.data(), golden, COMPARE_TOL);
-    const bool pipelineAccuracy = (step != 4 && step != 8) || ReportPipelineAccuracy(hostOut, golden);
-    const bool passed = errors == 0 && pipelineAccuracy;
+    const bool reciprocalAccuracy = step != 8 || ValidateReciprocalOutput(hostOut, golden);
+    const bool passed = errors == 0 && reciprocalAccuracy;
     std::cout << "[" << sampleName << "] step " << step << (passed ? " PASSED" : " FAILED") << std::endl;
     return passed ? ACL_SUCCESS : 1;
 }

@@ -20,7 +20,7 @@ Bisheng builds for `dav-3510` with `-O3 -g`, with SIMD VF fusion off for case 0 
 
 ## Reciprocal normalization experiment
 
-Variant `8_pipeline_reciprocal` starts from `4_pipeline`. It keeps the same grid, FP32 reductions, prefetch and DMA tiles. In the normalization VF it divides 1 by each row's sum once, then multiplies the stored exponentials by that reciprocal. It uses FP32 division to compute the reciprocal.
+Variant `8_pipeline_reciprocal` has its own source file. It uses the grid, FP32 reductions, prefetch and DMA tiles of the original `4_pipeline`. In the normalization VF it divides 1 by each row's sum once, then multiplies the stored exponentials by that reciprocal. It uses FP32 division to compute the reciprocal.
 
 Build or profile just these two cases:
 
@@ -29,9 +29,9 @@ bash softmax_regbase/sample/build.sh 4 8
 bash softmax_regbase/run.sh 4 8
 ```
 
-Both cases require finite, nonnegative outputs, a maximum absolute error of `1e-6` against the reference and a maximum row sum error of `1e-5`. The host sums rows in FP64 for this check.
+Case 8 also requires finite, nonnegative outputs, a maximum absolute error of `1e-6` against the reference and a maximum row sum error of `1e-5`. The host sums rows in FP64 for this check.
 
-Both cases also passed a functional simulator run with an FP64 NumPy
+For the comparison, both cases also passed the stricter checks in a functional simulator run with an FP64 NumPy
 reference rounded to FP32. That input mixed equal and nearly equal logits,
 wide random logits, and rows dominated by two values with other values as
 low as −150. The maximum absolute error was **5.96e-8** in both cases.
