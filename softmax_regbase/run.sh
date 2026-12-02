@@ -4,7 +4,7 @@ demo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 : "${CANN_SETENV:?Set CANN_SETENV to the toolkit set_env.sh}"
 : "${SIMULATOR_DIR:?Set SIMULATOR_DIR to the npu-simulator checkout}"
 SIMULATOR_DIR=$(realpath "$SIMULATOR_DIR")
-variants=(0_membase 1_vf_fused 2_binary_fold 3_multi_row 4_pipeline 5_bigtile 6_merged_vf 7_merged_vf_direct)
+variants=(0_membase 1_vf_fused 2_binary_fold 3_multi_row 4_pipeline 5_bigtile 6_merged_vf 7_merged_vf_direct 8_pipeline_reciprocal)
 if (( ! $# )); then
     if [[ -n ${CANN_SAMPLES_DIR:-} ]]; then
         set -- 0 1 2 3 4 5 6 7
@@ -13,8 +13,8 @@ if (( ! $# )); then
     fi
 fi
 for stage in "$@"; do
-    [[ $stage =~ ^[0-7]$ ]] || { printf 'Invalid stage %s\n' "$stage" >&2; exit 2; }
-    if (( stage > 4 )); then
+    [[ $stage =~ ^[0-8]$ ]] || { printf 'Invalid stage %s\n' "$stage" >&2; exit 2; }
+    if (( stage >= 5 && stage <= 7 )); then
         : "${CANN_SAMPLES_DIR:?Set CANN_SAMPLES_DIR to record variants 5–7}"
     fi
 done
@@ -29,7 +29,7 @@ upstream_commit=$(cat "$sample/upstream-commit.txt")
 printf '%s\n' "$upstream_commit" > "$work/samples-commit.txt"
 git -C "$SIMULATOR_DIR" rev-parse HEAD > "$work/npusim-commit.txt"
 for stage in "$@"; do
-    if (( stage > 4 )); then
+    if (( stage >= 5 && stage <= 7 )); then
         variant=${variants[stage]}
         git -C "$CANN_SAMPLES_DIR" show \
             "$upstream_commit:Samples/2_Performance/softmax_regbase_story/src/$variant.asc" > "$sample/src/$variant.asc"

@@ -6,10 +6,10 @@ sample=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$CANN_SETENV"
 : "${ASCEND_HOME_PATH:?The toolkit environment must set ASCEND_HOME_PATH}"
 
-variants=(0_membase 1_vf_fused 2_binary_fold 3_multi_row 4_pipeline 5_bigtile 6_merged_vf 7_merged_vf_direct)
+variants=(0_membase 1_vf_fused 2_binary_fold 3_multi_row 4_pipeline 5_bigtile 6_merged_vf 7_merged_vf_direct 8_pipeline_reciprocal)
 (( $# )) || set -- 0 1 2 3 4
 for stage in "$@"; do
-    if [[ ! $stage =~ ^[0-7]$ || ! -f $sample/src/${variants[stage]}.asc ]]; then
+    if [[ ! $stage =~ ^[0-8]$ || ! -f $sample/src/${variants[stage]}.asc ]]; then
         printf 'Source for stage %s is unavailable in %s\n' "$stage" "$sample/src" >&2
         exit 2
     fi
