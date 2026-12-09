@@ -20,7 +20,7 @@ using CannSamples::ReadBin;
 using CannSamples::GenerateData;
 using CannSamples::CompareFloat;
 
-constexpr uint32_t TOTAL_M = 32;
+constexpr uint32_t TOTAL_M = 256;
 constexpr uint32_t TOTAL_N = 2048;
 constexpr uint32_t SINGLE_CORE_M = 8;
 constexpr uint32_t SINGLE_CORE_N = 2048;

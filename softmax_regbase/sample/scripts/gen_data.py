@@ -11,7 +11,7 @@
 #
 # Generate input_x.bin and golden.bin for softmax_regbase_story.
 #
-# - Input shape: [32, 2048] float32, uniform(-3, 3), seed=42
+# - Input shape: [256, 2048] float32, uniform(-3, 3), seed=42
 # - Golden: softmax(x, axis=-1)
 # - Accuracy check is done in C++ (sample_common.h), tol=1e-3 (absolute)
 import argparse
@@ -32,7 +32,7 @@ def main():
     args = parser.parse_args()
 
     np.random.seed(args.seed)
-    x = np.random.uniform(-3, 3, [32, 2048]).astype(np.float32)
+    x = np.random.uniform(-3, 3, [256, 2048]).astype(np.float32)
     y = softmax(x, axis=-1)
 
     out_dir = args.output

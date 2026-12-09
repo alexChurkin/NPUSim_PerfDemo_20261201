@@ -12,6 +12,8 @@ import tarfile
 
 DEMO = Path(__file__).resolve().parent
 BUNDLE = 'Softmax_RegBase_Reports'
+SHAPE = (256, 2048)
+ACTIVE_AIV = 32
 VARIANTS = ('0_membase', '1_vf_fused', '2_binary_fold', '3_multi_row', '4_pipeline',
             '5_bigtile', '6_merged_vf', '7_merged_vf_direct')
 
@@ -30,7 +32,7 @@ def read_run(work, variant):
     if not log.is_file():
         return None
     text = log.read_text()
-    if not all(marker in text for marker in (f'step {stage} PASSED',
+    if not all(marker in text for marker in (f'step {stage} PASSED', 'errors 0',
                'auto generate report succeeded', 'peak aggregate RSS')):
         return None
     run, = (work / 'results' / variant).glob('npusim_*')
@@ -44,7 +46,8 @@ def read_run(work, variant):
         metadata = dict(conn.execute('SELECT KernelInfoAttr, KernelInfoVal FROM KernelInfo'))
         assert metadata['contract_version'] == 7 and metadata['helper_version'] == '0.8.0', db
         aiv = conn.execute('SELECT COUNT(*) FROM AiCoreOccupancy WHERE CoreTypeId IN (2, 3)').fetchone()[0]
-        assert aiv == profile['kernel_info']['ai_core_active'] == 4, db
+        assert aiv == profile['kernel_info']['ai_core_active'] == ACTIVE_AIV, db
+        assert metadata['exec_time_ticks'] == profile['kernel_info']['kernel_total_clocks'], db
         dma = conn.execute('''
             SELECT InstrTypeName, COUNT(*), SUM(ProcessedBytes)
             FROM DmaMovProcessedBytes JOIN ExecutedInstructions USING (ExecInstrId)
@@ -96,7 +99,7 @@ def package(records, manifest_path):
         '<!doctype html><meta charset="utf-8"><title>Softmax RegBase recordings</title>'
         '<style>body{font:16px/1.5 system-ui;max-width:62rem;margin:2rem auto}'
         'td,th{padding:.35rem .7rem;text-align:left;border-bottom:1px solid #ccc}</style>'
-        '<h1>Softmax RegBase · Ascend950 · 32 × 2048</h1>'
+        f'<h1>Softmax RegBase · Ascend950 · {SHAPE[0]} × {SHAPE[1]}</h1>'
         '<p><a href="DEMO_STORY.md">English walkthrough</a> · '
         '<a href="DEMO_STORY_RU.md">Русский сценарий</a> · '
         '<a href="recording-manifest.json">Recording manifest</a></p>'
@@ -114,17 +117,21 @@ def package(records, manifest_path):
         member.size = len(data)
         archive.addfile(member, BytesIO(data))
 
-    with tarfile.open(temporary, 'w:gz', compresslevel=6) as archive:
+    with tarfile.open(temporary, 'w:gz', compresslevel=3) as archive:
         add_text(archive, 'RESULTS.html', page)
         readme = (DEMO / 'README.md').read_text()
         add_text(archive, 'README.md',
                  readme.replace('`Softmax_RegBase_Reports/RESULTS.html`', '[`RESULTS.html`](RESULTS.html)'))
         add(archive, manifest_path, 'recording-manifest.json')
-        for name in ('DEMO_STORY.md', 'DEMO_STORY_RU.md', 'membase-scalar-sync.patch', 'figures'):
+        for name in ('DEMO_STORY.md', 'DEMO_STORY_RU.md', 'membase-scalar-sync.patch', 'figures/full-shape'):
             add(archive, DEMO / name, name)
-        add(archive, records[0][1][0] / 'source', 'source')
+        source = records[0][1][0] / 'source'
+        add(archive, source, 'source')
         for info, (work, run, log, report, summary, db, vf) in records:
             case = info['case']
+            variant_source = work / 'source' / 'src' / f'{case}.asc'
+            if not (source / 'src' / variant_source.name).is_file():
+                add(archive, variant_source, f'source/src/{variant_source.name}')
             add(archive, report, info['report'])
             add(archive, db, f'records/{case}/{db.name}')
             add(archive, run / 'record' / '.soc-version', f'records/{case}/.soc-version')
@@ -161,11 +168,13 @@ def main():
                 records[case] = result
     ordered = [records[case] for case in VARIANTS if case in records]
     manifest = args.runs[0] / 'recording-manifest.json'
-    manifest.write_text(json.dumps({'shape': [32, 2048], 'runs': [info for info, _ in ordered]},
+    manifest.write_text(json.dumps({'shape': SHAPE, 'runs': [info for info, _ in ordered]},
                                    indent=2, ensure_ascii=False) + '\n')
     print(manifest)
     if args.package:
         assert set(records) == set(VARIANTS), set(VARIANTS) - set(records)
+        assert len({(info['cann_build'], info['npusim_commit'], info['cann_samples_commit'])
+                    for info, _ in ordered}) == 1, 'Recordings use different toolchain revisions'
         package(ordered, manifest)
 
 
